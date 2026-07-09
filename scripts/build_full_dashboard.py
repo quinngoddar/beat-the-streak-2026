@@ -51,9 +51,8 @@ if len(_clustered) > 0:
     _opponent = _cluster_df["opponent"].iloc[0]
     _names_str = ", ".join(_names[:-1]) + f", and {_names[-1]}" if len(_names) > 2 else " and ".join(_names)
     _correlated_risk_text = (
-        f"Heads up: {_names_str} are all {_team}, all facing the same "
-        f"{_opponent} pitcher tonight. That's not {len(_names)} independent bets -- "
-        f"that's one bet wearing {len(_names)} jerseys. If that pitcher has himself "
+        f"Heads up: With {_names_str} all being {_team} facing the same "
+        f"{_opponent} pitcher tonight, be aware that if that pitcher has himself "
         f"a night, you're all walking home together."
     )
 else:
