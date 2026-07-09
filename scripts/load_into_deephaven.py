@@ -1,14 +1,21 @@
-"""Load the local 2026 batting game log CSV into the running Deephaven session as a live table."""
+"""Load a local CSV into the running Deephaven session as a live table.
+
+Usage: load_into_deephaven.py <csv_path> <table_name>
+"""
+import sys
+
 import pandas as pd
 import pyarrow as pa
 from pydeephaven import Session
 
-CSV_PATH = "data/batting_game_logs_2026.csv"
-TABLE_NAME = "batting_game_logs_2026"
-
 
 def main():
-    df = pd.read_csv(CSV_PATH, parse_dates=["game_date"])
+    if len(sys.argv) == 3:
+        csv_path, table_name = sys.argv[1], sys.argv[2]
+    else:
+        csv_path, table_name = "data/batting_game_logs_2026.csv", "batting_game_logs_2026"
+
+    df = pd.read_csv(csv_path, parse_dates=["game_date"])
     arrow_table = pa.Table.from_pandas(df, preserve_index=False)
 
     # pydeephaven doesn't support arrow's large_string/large_binary; downcast to string.
@@ -27,10 +34,8 @@ def main():
         auth_token="deephaven123",
     )
     dh_table = session.import_table(arrow_table)
-    session.bind_table(TABLE_NAME, dh_table)
-    print(f"Bound '{TABLE_NAME}' in Deephaven with {dh_table.size} rows.")
-
-    result = session.run_script(f"print({TABLE_NAME}.size)")
+    session.bind_table(table_name, dh_table)
+    print(f"Bound '{table_name}' in Deephaven with {dh_table.size} rows.")
     session.close()
 
 
