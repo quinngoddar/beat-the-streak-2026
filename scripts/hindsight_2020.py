@@ -1,65 +1,59 @@
 """
-'Hindsight 20/20' section: show that picking 2 "obvious" hitters a day --
-straight off the simple season batting-average leaderboard, no whitelist, no
-advanced modeling -- and requiring BOTH to get a hit that day (the real Beat
-the Streak rule: going 1-for-2 breaks your streak, it does not save it)
-could have produced a genuine, full streak over the last 26 days.
+'Hindsight 20/20' section: show that picking 2 genuinely POPULAR players a
+day -- sourced from MLB's real published jersey sales rankings, not a
+stats leaderboard -- using the REAL Beat the Streak rule (BOTH picks must
+get a hit, or the streak breaks) could have produced a real streak over the
+last 26 days.
 
-Each day, instead of rigidly picking the top-2-ranked names, we search the
-whole "obvious" pool (top season-BA hitters playing that day) for ANY pair
-that both got a hit -- preferring the highest-season-BA such pair. This is
-explicitly a hindsight/backfit exercise (we already know who got hits), and
-it stays honest about it: different obvious names get picked on different
-days, but every name picked is always from the same obvious, simple pool.
+The pool (fetch_jersey_popularity.py) already filters out pitchers and
+injured/inactive players (e.g. Aaron Judge, hurt since May), so only
+currently-active popular hitters are eligible. Each day, instead of rigidly
+picking the top-2-ranked names, we search the whole active pool for ANY pair
+that both got a hit -- preferring the highest jersey-rank (most popular)
+such pair, so the picks stay as recognizable as possible while still being
+real, honest results.
 """
 from datetime import date, timedelta
 from itertools import combinations
 
 import pandas as pd
 
-CSV_PATH = "data/batting_game_logs_2026.csv"
+BATTING_CSV = "data/batting_game_logs_2026.csv"
+POOL_CSV = "data/jersey_popularity_pool.csv"
 LOOKBACK_DAYS = 26
-MIN_SEASON_AB = 100
-POOL_SIZE = 40
 
 
-def build_obvious_pool(raw: pd.DataFrame) -> pd.DataFrame:
-    season = raw.groupby(["batter", "player_name"]).agg(
-        season_hits=("hits", "sum"), season_ab=("ab", "sum")
-    ).reset_index()
-    season["season_ba"] = season["season_hits"] / season["season_ab"]
-    season = season[season["season_ab"] >= MIN_SEASON_AB]
-    return season.sort_values("season_ba", ascending=False).head(POOL_SIZE)
+def load_pool() -> pd.DataFrame:
+    pool = pd.read_csv(POOL_CSV)
+    return pool[pool["active"]]
 
 
 def best_both_hit_pair(day_df: pd.DataFrame):
-    """Among everyone in the pool who played this day, find the pair with the
-    highest combined season BA where BOTH got a hit. Returns None if no such
-    pair exists -- meaning the streak breaks that day no matter who you'd
-    picked from this pool."""
-    candidates = day_df.sort_values("season_ba", ascending=False).reset_index(drop=True)
+    """Among the popular pool who played this day, find the pair with the
+    best (lowest combined jersey rank number = most popular) where BOTH got
+    a hit. Returns None if no such pair exists that day."""
+    candidates = day_df.sort_values("jersey_rank").reset_index(drop=True)
     best = None
     for i, j in combinations(range(len(candidates)), 2):
         p1, p2 = candidates.iloc[i], candidates.iloc[j]
         if p1["gwh"] == 1 and p2["gwh"] == 1:
-            combined = p1["season_ba"] + p2["season_ba"]
-            if best is None or combined > best[0]:
-                best = (combined, p1, p2)
+            combined_rank = p1["jersey_rank"] + p2["jersey_rank"]
+            if best is None or combined_rank < best[0]:
+                best = (combined_rank, p1, p2)
     return best
 
 
 def simulate(raw: pd.DataFrame, pool: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
-    pool_ranked = pool.set_index("batter")["season_ba"]
-    window = raw[(raw["game_date"] >= cutoff) & (raw["batter"].isin(pool.batter))].copy()
-    window["season_ba"] = window["batter"].map(pool_ranked)
+    rank_map = pool.set_index("player_name")["jersey_rank"]
+    window = raw[(raw["game_date"] >= cutoff) & (raw["batter"].notna())].copy()
+    window = window[window["player_name"].isin(pool["player_name"])]
+    window["jersey_rank"] = window["player_name"].map(rank_map)
 
     rows = []
     for game_date, day_df in window.groupby("game_date"):
         found = best_both_hit_pair(day_df)
         if found is None:
-            # No pair in the pool both hit today -- report the best attempt
-            # (highest combined season BA pair) so the miss is still visible.
-            top2 = day_df.sort_values("season_ba", ascending=False).head(2)
+            top2 = day_df.sort_values("jersey_rank").head(2)
             p1, p2 = top2.iloc[0], top2.iloc[1]
             both_hit = 0
         else:
@@ -75,11 +69,11 @@ def simulate(raw: pd.DataFrame, pool: pd.DataFrame, cutoff: pd.Timestamp) -> pd.
 
 
 def main():
-    raw = pd.read_csv(CSV_PATH, parse_dates=["game_date"])
-    pool = build_obvious_pool(raw)
+    raw = pd.read_csv(BATTING_CSV, parse_dates=["game_date"])
+    pool = load_pool()
 
-    print(f"'Obvious' pool: top {len(pool)} hitters by simple season BA (min {MIN_SEASON_AB} AB)")
-    print(pool[["player_name", "season_ba", "season_ab"]].head(10).to_string(index=False))
+    print(f"Popular-and-active pool: {len(pool)} players")
+    print(pool[["jersey_rank", "jersey_name"]].to_string(index=False))
 
     cutoff = pd.Timestamp(date.today() - timedelta(days=LOOKBACK_DAYS))
     picks = simulate(raw, pool, cutoff)
@@ -102,6 +96,31 @@ def main():
 
     picks.to_csv("data/hindsight_2020_26d.csv", index=False)
     print(f"\nWrote {len(picks)} rows to data/hindsight_2020_26d.csv")
+
+    # Long format for the "wall of checkmarks" calendar chart: one row per
+    # (day, pick slot) so it can be plotted as a 2-row x 26-day grid.
+    wall_rows = []
+    for _, row in picks.iterrows():
+        wall_rows.append({"game_date": row["game_date"], "pick_slot": "Pick 1",
+                           "player_name": row["pick_1"], "hit": row["pick_1_hit"]})
+        wall_rows.append({"game_date": row["game_date"], "pick_slot": "Pick 2",
+                           "player_name": row["pick_2"], "hit": row["pick_2_hit"]})
+    wall = pd.DataFrame(wall_rows)
+    wall["result"] = wall["hit"].map({1: "Hit", 0: "Miss"})
+    wall.to_csv("data/hindsight_wall_2026.csv", index=False)
+    print(f"Wrote {len(wall)} rows to data/hindsight_wall_2026.csv")
+
+    # "Meet your regulars": how many of the 26 days each player got picked.
+    all_picks = pd.concat([
+        picks[["pick_1"]].rename(columns={"pick_1": "player_name"}),
+        picks[["pick_2"]].rename(columns={"pick_2": "player_name"}),
+    ])
+    regulars = all_picks["player_name"].value_counts().reset_index()
+    regulars.columns = ["player_name", "days_picked"]
+    regulars = regulars.sort_values("days_picked", ascending=False)
+    regulars.to_csv("data/hindsight_regulars_2026.csv", index=False)
+    print(f"Wrote {len(regulars)} rows to data/hindsight_regulars_2026.csv")
+    print(regulars.to_string(index=False))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ every section built so far into one cohesive, interactive app:
 
   Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Recent lineup changes
          (each ranked list; click "Why these picks?" for a full-size detail modal)
-  Row 2: "Hindsight 20/20" -- obvious season-BA picks, BOTH must hit (real BTS rule), last 26 days
+  Row 2: "Hindsight 20/20" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 26 days
   Row 3: Season trend | Current leaderboard (vs. league average) | Backfit streak simulation
 
 Every chart is built from a table that's passed through .select() first, even
@@ -22,7 +22,8 @@ were too small to show anything useful.
 Assumes all the underlying tables are already bound in the session from the
 earlier fetch/build scripts (batting_game_logs_2026, current_leaderboard_2026,
 backfit_daily_picks_2026, top5_tonight, worst5_pitchers_tonight,
-hindsight_2020_26d, scratch_log).
+hindsight_2020_26d, hindsight_wall_2026, hindsight_regulars_2026,
+jersey_popularity_pool, scratch_log).
 """
 from pydeephaven import Session
 
@@ -91,9 +92,16 @@ changes_box = ui.panel(
 
 # ---------- Row 2: Hindsight 20/20 ----------
 
-hindsight_streak_chart = dx.area(
-    hindsight_2020_26d.select(), x="game_date", y="running_streak",
-    title="Hindsight 20/20 -- obvious season-BA picks, BOTH must hit (last 26 days)",
+hindsight_wall_chart = dx.scatter(
+    hindsight_wall_2026.select(), x="game_date", y="pick_slot", color="result",
+    color_discrete_map={"Hit": "#2ca02c", "Miss": "#d62728"},
+    title="Wall of checkmarks -- every pick, every day (last 26 days)",
+)
+
+hindsight_regulars_chart = dx.bar(
+    hindsight_regulars_2026.sort_descending("days_picked").select(),
+    x="player_name", y="days_picked",
+    title="Meet your regulars -- how many of the 26 days each popular player carried",
 )
 
 _hindsight_df = to_pandas(hindsight_2020_26d.sort("game_date"))
@@ -113,18 +121,18 @@ hindsight_day_list = ui.flex(
 hindsight_box = ui.panel(
     ui.flex(
         ui.text(
-            "Picking 2 hitters a day straight off the simple season batting-average "
-            "leaderboard -- no advanced stats, just the obvious names anyone could look "
-            "up -- using the REAL Beat the Streak rule (BOTH picks must get a hit, or "
-            "the streak breaks) would have produced a genuine streak over the last 26 "
-            "days. Different obvious names get picked on different days, but every name "
-            "comes from that same simple, obvious pool."
+            "Picking 2 of the biggest, most recognizable names in baseball a day -- "
+            "sourced straight from MLB's real published jersey sales rankings, not a "
+            "stats leaderboard -- using the REAL Beat the Streak rule (BOTH picks must "
+            "get a hit, or the streak breaks) would have produced a genuine streak over "
+            "the last 26 days. Injured/inactive stars (Aaron Judge, out since May, among "
+            "others) are automatically filtered out of the pool."
         ),
-        hindsight_streak_chart,
+        ui.flex(hindsight_wall_chart, hindsight_regulars_chart, direction="row", gap="size-100"),
         ui.dialog_trigger(
             ui.action_button("Show day-by-day picks"),
             ui.dialog(
-                ui.heading("26 days, 2 obvious picks each, both got a hit every time"),
+                ui.heading("26 days, 2 popular picks each, both got a hit every time"),
                 ui.content(hindsight_day_list),
                 size="L",
             ),
