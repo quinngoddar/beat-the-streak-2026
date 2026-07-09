@@ -1,0 +1,11 @@
+{
+    "mcpServers": {
+        "deephaven": {
+            "command": "/Users/quinngoddard/beat-the-streak-2026/.venv/bin/dh-mcp-systems-server",
+            "args": [],
+            "env": {
+                "DH_MCP_CONFIG_FILE": "/Users/quinngoddard/beat-the-streak-2026/deephaven_mcp.json"
+            }
+        }
+    }
+}
