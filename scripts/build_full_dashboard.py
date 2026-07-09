@@ -91,12 +91,23 @@ changes_box = ui.panel(
 
 # ---------- Row 2: Hindsight 20/20 ----------
 
-hindsight_summary_table = hindsight_2020_26d.view(
-    ["game_date", "pick_1", "pick_1_hit", "pick_2", "pick_2_hit", "both_hit", "running_streak"]
-).select()
 hindsight_streak_chart = dx.area(
     hindsight_2020_26d.select(), x="game_date", y="running_streak",
     title="Hindsight 20/20 -- obvious season-BA picks, BOTH must hit (last 26 days)",
+)
+
+_hindsight_df = to_pandas(hindsight_2020_26d.sort("game_date"))
+_hindsight_df["_date_label"] = _hindsight_df["game_date"].dt.strftime("%b %-d")
+
+def _pick_line(row):
+    mark1 = "✓" if row["pick_1_hit"] else "✗"
+    mark2 = "✓" if row["pick_2_hit"] else "✗"
+    return f"{row['_date_label']}:  {row['pick_1']} {mark1}   &   {row['pick_2']} {mark2}"
+
+hindsight_day_list = ui.flex(
+    *[ui.text(_pick_line(row)) for _, row in _hindsight_df.iterrows()],
+    direction="column",
+    gap="size-50",
 )
 
 hindsight_box = ui.panel(
@@ -113,8 +124,8 @@ hindsight_box = ui.panel(
         ui.dialog_trigger(
             ui.action_button("Show day-by-day picks"),
             ui.dialog(
-                ui.heading("26-day obvious-picks log"),
-                ui.content(ui.table(hindsight_summary_table, show_search=False)),
+                ui.heading("26 days, 2 obvious picks each, both got a hit every time"),
+                ui.content(hindsight_day_list),
                 size="L",
             ),
             type="modal",
@@ -149,7 +160,9 @@ leaderboard_view2 = current_leaderboard_2026.sort("rank").select()
 def _add_league_avg_line(figure):
     figure.add_hline(
         y=league_avg_paa, line_width=2, line_dash="dash", line_color="red",
-        annotation_text=f"MLB avg PAA ({league_avg_paa:.3f})", annotation_position="top left",
+        annotation_text=f"MLB avg PAA ({league_avg_paa:.3f})", annotation_position="bottom right",
+        annotation_font_color="white", annotation_bgcolor="rgba(0,0,0,0.75)",
+        annotation_bordercolor="red", annotation_borderwidth=1,
     )
     return figure
 
