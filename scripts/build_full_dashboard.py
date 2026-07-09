@@ -3,9 +3,9 @@ Assemble the full Beat the Streak 2026 dashboard using deephaven.ui, combining
 every section built so far into one cohesive, interactive app:
 
   Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Recent lineup changes
-         (each ranked list; click "Why these picks?" for detail)
-  Row 2: "Hindsight 20/20" -- obvious season-BA picks, real 2-pick hedge rule (last 26 days)
-  Row 3: Season trend | Current leaderboard | Backfit streak simulation
+         (each ranked list; click "Why these picks?" for a full-size detail modal)
+  Row 2: "Hindsight 20/20" -- obvious season-BA picks, BOTH must hit (real BTS rule), last 26 days
+  Row 3: Season trend | Current leaderboard (vs. league average) | Backfit streak simulation
 
 Every chart is built from a table that's passed through .select() first, even
 if it's just a light .view()/.sort() of an Arrow-imported table: charts built
@@ -14,6 +14,10 @@ empty, even though the underlying data is correct -- .select() forces
 Deephaven to fully rebuild the columns, which fixes it. Charts built from
 tables computed via agg_by/update_by (like the season trend) don't need this,
 but it's applied everywhere below for safety.
+
+Detail dialogs use type="modal", size="L" (not "popover") so the tables
+inside are actually readable -- popovers size to their trigger button and
+were too small to show anything useful.
 
 Assumes all the underlying tables are already bound in the session from the
 earlier fetch/build scripts (batting_game_logs_2026, current_leaderboard_2026,
@@ -26,6 +30,7 @@ DH_SCRIPT = """
 from deephaven import agg, ui
 from deephaven.updateby import rolling_avg_tick
 import deephaven.plot.express as dx
+from deephaven.pandas import to_pandas
 
 # ---------- Row 1: tonight's picks ----------
 
@@ -43,8 +48,9 @@ top5_box = ui.panel(
             ui.dialog(
                 ui.heading("Reasoning: trailing 10-game form (min 30 trailing PA, min 75 season PA)"),
                 ui.content(ui.table(top5_tonight, show_search=False), top5_detail_chart),
+                size="L",
             ),
-            type="popover",
+            type="modal",
         ),
         direction="column",
         gap="size-100",
@@ -66,8 +72,9 @@ worst5_box = ui.panel(
             ui.dialog(
                 ui.heading("Reasoning: season-to-date hits allowed per PA faced"),
                 ui.content(ui.table(worst5_pitchers_tonight, show_search=False), worst5_detail_chart),
+                size="L",
             ),
-            type="popover",
+            type="modal",
         ),
         direction="column",
         gap="size-100",
@@ -85,21 +92,22 @@ changes_box = ui.panel(
 # ---------- Row 2: Hindsight 20/20 ----------
 
 hindsight_summary_table = hindsight_2020_26d.view(
-    ["game_date", "pick_1", "pick_1_hit", "pick_2", "pick_2_hit", "either_hit", "running_streak"]
+    ["game_date", "pick_1", "pick_1_hit", "pick_2", "pick_2_hit", "both_hit", "running_streak"]
 ).select()
 hindsight_streak_chart = dx.area(
     hindsight_2020_26d.select(), x="game_date", y="running_streak",
-    title="Hindsight 20/20 -- obvious season-BA picks, real 2-pick rule (last 26 days)",
+    title="Hindsight 20/20 -- obvious season-BA picks, BOTH must hit (last 26 days)",
 )
 
 hindsight_box = ui.panel(
     ui.flex(
         ui.text(
-            "Picking from the simple season batting-average leaderboard -- no deep "
-            "research, no advanced stats, just the obvious names anyone could look up "
-            "-- using the REAL Beat the Streak rule (only ONE of your two picks needs "
-            "a hit) would have produced a real streak over the last 26 days. "
-            "Hindsight is 20/20, but it really was that doable."
+            "Picking 2 hitters a day straight off the simple season batting-average "
+            "leaderboard -- no advanced stats, just the obvious names anyone could look "
+            "up -- using the REAL Beat the Streak rule (BOTH picks must get a hit, or "
+            "the streak breaks) would have produced a genuine streak over the last 26 "
+            "days. Different obvious names get picked on different days, but every name "
+            "comes from that same simple, obvious pool."
         ),
         hindsight_streak_chart,
         ui.dialog_trigger(
@@ -107,8 +115,9 @@ hindsight_box = ui.panel(
             ui.dialog(
                 ui.heading("26-day obvious-picks log"),
                 ui.content(ui.table(hindsight_summary_table, show_search=False)),
+                size="L",
             ),
-            type="popover",
+            type="modal",
         ),
         direction="column",
         gap="size-100",
@@ -130,15 +139,54 @@ season_trend_box = ui.panel(
     title="Season Trend",
 )
 
+league_avg_row = batting_game_logs_2026.agg_by(
+    [agg.sum_(["hits_sum = hits"]), agg.sum_(["pa_sum = pa"])]
+).update(["LeagueAvgPAA = (double)hits_sum / pa_sum"])
+league_avg_paa = to_pandas(league_avg_row)["LeagueAvgPAA"][0]
+
 leaderboard_view2 = current_leaderboard_2026.sort("rank").select()
+
+def _add_league_avg_line(figure):
+    figure.add_hline(
+        y=league_avg_paa, line_width=2, line_dash="dash", line_color="red",
+        annotation_text=f"MLB avg PAA ({league_avg_paa:.3f})", annotation_position="top left",
+    )
+    return figure
+
 leaderboard_box = ui.panel(
-    dx.bar(leaderboard_view2, x="player_name", y="trailing_paa", title="Current top picks (trailing 10-game PAA)"),
+    ui.flex(
+        ui.text(
+            f"MLB league-average PAA is {league_avg_paa:.3f} (red dashed line). "
+            "Everyone on this leaderboard is running well above that -- the gap "
+            "between the bars and the line is how much hotter these guys are than "
+            "a typical hitter right now."
+        ),
+        dx.bar(
+            leaderboard_view2, x="player_name", y="trailing_paa",
+            title="Current top picks vs. MLB average (trailing 10-game PAA)",
+            unsafe_update_figure=_add_league_avg_line,
+        ),
+        direction="column",
+        gap="size-100",
+    ),
     title="Leaderboard",
 )
 
 backfit_view = backfit_daily_picks_2026.select()
 backfit_box = ui.panel(
-    dx.area(backfit_view, x="game_date", y="streak_after_pick", title="Backfit simulation (season-long)"),
+    ui.flex(
+        ui.text(
+            "A single disciplined pick per day, all season: each day, before "
+            "anything happens, pick whoever has the best trailing 10-game form "
+            "and see if they get a hit. No hindsight, no 2-pick hedge -- just one "
+            "real-time algorithmic pick, replayed across the whole 2026 season. "
+            "The streak resets to zero every time that day's pick misses; the "
+            "peak so far is 13 games."
+        ),
+        dx.area(backfit_view, x="game_date", y="streak_after_pick", title="Backfit simulation (season-long, single pick/day)"),
+        direction="column",
+        gap="size-100",
+    ),
     title="Backfit Streak",
 )
 
