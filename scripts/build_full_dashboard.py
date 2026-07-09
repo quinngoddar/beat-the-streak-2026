@@ -125,11 +125,20 @@ backfit_box = ui.panel(
     title="Backfit Streak",
 )
 
+# ---------- Recent lineup changes (failsafe log) ----------
+
+changes_box = ui.panel(
+    ui.table(scratch_log, show_search=False, density="compact")
+    if scratch_log.size > 0
+    else ui.text("No lineup changes detected since picks were last refreshed."),
+    title="Recent Lineup Changes (Scratch Check)",
+)
+
 # ---------- Assemble ----------
 
 bts_dashboard = ui.dashboard(
     ui.column(
-        ui.row(top5_box, worst3_box, height=2),
+        ui.row(top5_box, worst3_box, changes_box, height=2),
         ui.row(its_that_easy_box, height=2),
         ui.row(season_trend_box, leaderboard_box, backfit_box, height=2),
     )
