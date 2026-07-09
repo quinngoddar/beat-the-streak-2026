@@ -41,9 +41,31 @@ top5_detail_chart = dx.bar(
     title="Top 5 tonight -- trailing 10-game PAA",
 )
 
+_top5_df = to_pandas(top5_tonight)
+_team_counts = _top5_df["team"].value_counts()
+_clustered = _team_counts[_team_counts >= 2]
+if len(_clustered) > 0:
+    _team = _clustered.index[0]
+    _cluster_df = _top5_df[_top5_df["team"] == _team]
+    _names = _cluster_df["batter_name"].tolist()
+    _opponent = _cluster_df["opponent"].iloc[0]
+    _names_str = ", ".join(_names[:-1]) + f", and {_names[-1]}" if len(_names) > 2 else " and ".join(_names)
+    _correlated_risk_text = (
+        f"Heads up: {_names_str} are all {_team}, all facing the same "
+        f"{_opponent} pitcher tonight. That's not {len(_names)} independent bets -- "
+        f"that's one bet wearing {len(_names)} jerseys. If that pitcher has himself "
+        f"a night, you're all walking home together."
+    )
+else:
+    _correlated_risk_text = (
+        "Tonight's top 5 are spread across different games -- no shared-pitcher "
+        "risk to worry about today."
+    )
+
 top5_box = ui.panel(
     ui.flex(
         ui.table(top5_simple, show_search=False, density="compact"),
+        ui.text(_correlated_risk_text),
         ui.dialog_trigger(
             ui.action_button("Why these picks?"),
             ui.dialog(
