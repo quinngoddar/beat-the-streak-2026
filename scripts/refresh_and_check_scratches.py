@@ -1,6 +1,6 @@
 """
 Failsafe re-check: re-pull today's slate (fresh lineups/probable pitchers),
-recompute top5_tonight / worst3_pitchers_tonight, and diff against whatever
+recompute top5_tonight / worst5_pitchers_tonight, and diff against whatever
 was previously picked. Since our trailing-form stats only change once a day
 (from completed games), the *only* thing that can change a pick between two
 runs on the same day is the lineup itself -- so any pick that disappears
@@ -16,11 +16,11 @@ import sys
 import pandas as pd
 
 from fetch_todays_slate import fetch_schedule, parse_slate
-from build_tonight_sections import build_top5_hitters, build_worst3_pitchers
+from build_tonight_sections import build_top5_hitters, build_worst5_pitchers
 from datetime import date
 
 TOP5_PATH = "data/top5_tonight.csv"
-WORST3_PATH = "data/worst3_pitchers_tonight.csv"
+WORST5_PATH = "data/worst5_pitchers_tonight.csv"
 SCRATCH_LOG_PATH = "data/scratch_log.csv"
 
 
@@ -56,14 +56,14 @@ def main():
     pitchers_df.to_csv("data/todays_probable_pitchers.csv", index=False)
 
     old_top5 = load_previous(TOP5_PATH, "batter_name")
-    old_worst3 = load_previous(WORST3_PATH, "pitcher_name")
+    old_worst5 = load_previous(WORST5_PATH, "pitcher_name")
 
     new_top5 = build_top5_hitters()
-    new_worst3 = build_worst3_pitchers()
+    new_worst5 = build_worst5_pitchers()
 
     changes = []
     changes += diff_picks(old_top5, new_top5, "batter_name", "batter_name", "Top 5 hitters")
-    changes += diff_picks(old_worst3, new_worst3, "pitcher_name", "pitcher_name", "Worst 3 pitchers")
+    changes += diff_picks(old_worst5, new_worst5, "pitcher_name", "pitcher_name", "Worst 5 pitchers")
 
     if changes:
         print(f"\n{len(changes)} change(s) detected since last check:")
@@ -74,8 +74,8 @@ def main():
 
     pd.DataFrame(changes).to_csv(SCRATCH_LOG_PATH, index=False)
     new_top5.to_csv(TOP5_PATH, index=False)
-    new_worst3.to_csv(WORST3_PATH, index=False)
-    print(f"\nUpdated {TOP5_PATH}, {WORST3_PATH}, and {SCRATCH_LOG_PATH}")
+    new_worst5.to_csv(WORST5_PATH, index=False)
+    print(f"\nUpdated {TOP5_PATH}, {WORST5_PATH}, and {SCRATCH_LOG_PATH}")
 
 
 if __name__ == "__main__":
