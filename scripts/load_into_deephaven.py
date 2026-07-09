@@ -19,13 +19,15 @@ def main():
     arrow_table = pa.Table.from_pandas(df, preserve_index=False)
 
     # pydeephaven doesn't support arrow's large_string/large_binary; downcast to string.
-    new_fields = []
-    for field in arrow_table.schema:
+    # Replace only the affected column in place with set_column, rather than
+    # Table.cast()-ing the whole table against a rebuilt schema: casting the
+    # full table silently corrupted every column whose Field object was passed
+    # through unchanged, leaving only the rebuilt (large_string->string) column
+    # intact after the round-trip through Deephaven's Flight import.
+    for i, field in enumerate(arrow_table.schema):
         if field.type == pa.large_string():
-            new_fields.append(field.with_type(pa.string()))
-        else:
-            new_fields.append(field)
-    arrow_table = arrow_table.cast(pa.schema(new_fields))
+            new_field = field.with_type(pa.string())
+            arrow_table = arrow_table.set_column(i, new_field, arrow_table.column(i).cast(pa.string()))
 
     session = Session(
         host="localhost",
