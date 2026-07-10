@@ -304,7 +304,16 @@ leaderboard_box = ui.panel(
     title="Who's Hot",
 )
 
-backfit_view = backfit_daily_picks_2026.select()
+backfit_view = backfit_daily_picks_2026.update(
+    ["Result = gwh == 1 ? `Hit` : `Miss`", "Row = `Daily Pick`"]
+).select()
+backfit_wall_chart = dx.scatter(
+    backfit_view, x="game_date", y="Row", color="Result",
+    color_discrete_map={"Hit": "#2ca02c", "Miss": "#d62728"},
+    title="Every disciplined pick, all season -- green means it hit",
+)
+backfit_streaks_view = backfit_top_streaks.select()
+
 backfit_box = ui.panel(
     ui.flex(
         ui.text(
@@ -312,10 +321,12 @@ backfit_box = ui.panel(
             "anything happens, pick whoever has the best trailing 10-game form "
             "and see if they get a hit. No hindsight, no 2-pick hedge -- just one "
             "real-time algorithmic pick, replayed across the whole 2026 season. "
-            "The streak resets to zero every time that day's pick misses; the "
-            "peak so far is 13 games."
+            "This is Hindsight 20/20's honest counterpart: no cheating, so the "
+            "streak breaks constantly -- the longest run so far is 13 games, "
+            "listed below."
         ),
-        dx.area(backfit_view, x="game_date", y="streak_after_pick", title="Backfit simulation (season-long, single pick/day)"),
+        backfit_wall_chart,
+        ui.table(backfit_streaks_view, show_search=False, density="compact"),
         direction="column",
         gap="size-100",
     ),

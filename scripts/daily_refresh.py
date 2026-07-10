@@ -29,6 +29,7 @@ PIPELINE_STEPS = [
 LOAD_STEPS = [
     ("data/batting_game_logs_2026.csv", "batting_game_logs_2026"),
     ("data/backfit_daily_picks_2026.csv", "backfit_daily_picks_2026"),
+    ("data/backfit_top_streaks.csv", "backfit_top_streaks"),
     ("data/current_leaderboard_2026.csv", "current_leaderboard_2026"),
     ("data/hindsight_2020_26d.csv", "hindsight_2020_26d"),
     ("data/hindsight_wall_2026.csv", "hindsight_wall_2026"),

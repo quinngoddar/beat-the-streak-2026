@@ -60,6 +60,25 @@ def simulate_streak(picks: pd.DataFrame) -> pd.DataFrame:
     return picks
 
 
+def find_top_streaks(picks: pd.DataFrame, top_n: int = 5) -> pd.DataFrame:
+    """Identify contiguous runs of hits (the actual streaks, not just the
+    running counter), with start/end dates and which players carried each
+    one -- narrative context for the wall-of-checkmarks chart."""
+    picks = picks.reset_index(drop=True)
+    run_id = (picks["gwh"] == 0).cumsum()
+    streaks = []
+    for rid, group in picks[picks["gwh"] == 1].groupby(run_id):
+        streaks.append({
+            "start_date": group["game_date"].min(),
+            "end_date": group["game_date"].max(),
+            "length": len(group),
+            "players": ", ".join(dict.fromkeys(group["player_name"])),
+        })
+    result = pd.DataFrame(streaks).sort_values("length", ascending=False).head(top_n).reset_index(drop=True)
+    result["rank"] = result.index + 1
+    return result[["rank", "start_date", "end_date", "length", "players"]]
+
+
 def main():
     raw = pd.read_csv(CSV_PATH, parse_dates=["game_date"])
 
@@ -86,6 +105,12 @@ def main():
 
     picks.to_csv("data/backfit_daily_picks_2026.csv", index=False)
     print(f"\nWrote {len(picks)} rows to data/backfit_daily_picks_2026.csv (window={best_label})")
+
+    top_streaks = find_top_streaks(picks)
+    print("\nTop streaks:")
+    print(top_streaks.to_string(index=False))
+    top_streaks.to_csv("data/backfit_top_streaks.csv", index=False)
+    print(f"\nWrote {len(top_streaks)} rows to data/backfit_top_streaks.csv")
 
 
 if __name__ == "__main__":

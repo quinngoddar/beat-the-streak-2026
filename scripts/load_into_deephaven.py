@@ -15,7 +15,8 @@ def main():
     else:
         csv_path, table_name = "data/batting_game_logs_2026.csv", "batting_game_logs_2026"
 
-    date_cols = [c for c in ["game_date", "stats_as_of"] if c in pd.read_csv(csv_path, nrows=0).columns]
+    date_cols = [c for c in ["game_date", "stats_as_of", "start_date", "end_date", "pick_date"]
+                 if c in pd.read_csv(csv_path, nrows=0).columns]
     df = pd.read_csv(csv_path, parse_dates=date_cols)
     arrow_table = pa.Table.from_pandas(df, preserve_index=False)
 
