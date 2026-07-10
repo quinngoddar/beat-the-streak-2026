@@ -237,8 +237,8 @@ backfit_box = ui.panel(
 bts_dashboard = ui.dashboard(
     ui.column(
         ui.row(top5_box, worst5_box, changes_box, height=3),
-        ui.row(hindsight_box, height=2),
-        ui.row(season_trend_box, leaderboard_box, backfit_box, height=2),
+        ui.row(hindsight_box, height=4),
+        ui.row(season_trend_box, leaderboard_box, backfit_box, height=3),
     )
 )
 """
