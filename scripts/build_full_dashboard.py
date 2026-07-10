@@ -2,10 +2,11 @@
 Assemble the full Beat the Streak 2026 dashboard using deephaven.ui, combining
 every section built so far into one cohesive, interactive app:
 
+  Row 0: Last updated timestamp
   Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Recent lineup changes
          (each ranked list; click "Why these picks?" for a full-size detail modal)
   Row 2: "Hindsight 20/20" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 26 days
-  Row 3: Season trend | Current leaderboard (vs. league average) | Backfit streak simulation
+  Row 3: Season trend | Who's Hot (vs. league average) | Backfit streak simulation
 
 Every chart is built from a table that's passed through .select() first, even
 if it's just a light .view()/.sort() of an Arrow-imported table: charts built
@@ -23,7 +24,8 @@ Assumes all the underlying tables are already bound in the session from the
 earlier fetch/build scripts (batting_game_logs_2026, current_leaderboard_2026,
 backfit_daily_picks_2026, top5_tonight, worst5_pitchers_tonight,
 hindsight_2020_26d, hindsight_wall_2026, hindsight_regulars_2026,
-jersey_popularity_pool, scratch_log).
+jersey_popularity_pool, scratch_log, last_updated). Run daily_refresh.py
+instead of this script directly to guarantee all of those are fresh.
 """
 from pydeephaven import Session
 
@@ -35,35 +37,53 @@ from deephaven.pandas import to_pandas
 
 # ---------- Row 1: tonight's picks ----------
 
-top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent"]).select()
+top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent", "source"]).select()
 top5_detail_chart = dx.bar(
     top5_tonight.select(), x="batter_name", y="trailing_paa",
     title="Top 5 tonight -- trailing 10-game PAA",
 )
 
 _top5_df = to_pandas(top5_tonight)
-_team_counts = _top5_df["team"].value_counts()
-_clustered = _team_counts[_team_counts >= 2]
-if len(_clustered) > 0:
-    _team = _clustered.index[0]
-    _cluster_df = _top5_df[_top5_df["team"] == _team]
-    _names = _cluster_df["batter_name"].tolist()
-    _opponent = _cluster_df["opponent"].iloc[0]
-    _names_str = ", ".join(_names[:-1]) + f", and {_names[-1]}" if len(_names) > 2 else " and ".join(_names)
-    _correlated_risk_text = (
-        f"Heads up: With {_names_str} all being {_team} facing the same "
-        f"{_opponent} pitcher tonight, be aware that if that pitcher has himself "
-        f"a night, you're all walking home together."
+
+if len(_top5_df) == 0:
+    top5_content = ui.text(
+        "Lineups haven't been posted yet for tonight's games -- check back closer "
+        "to game time (usually a few hours before first pitch)."
     )
 else:
-    _correlated_risk_text = (
-        "Tonight's top 5 are spread across different games -- no shared-pitcher "
-        "risk to worry about today."
-    )
+    _team_counts = _top5_df["team"].value_counts()
+    _clustered = _team_counts[_team_counts >= 2]
+    if len(_clustered) > 0:
+        _team = _clustered.index[0]
+        _cluster_df = _top5_df[_top5_df["team"] == _team]
+        _names = _cluster_df["batter_name"].tolist()
+        _opponent = _cluster_df["opponent"].iloc[0]
+        _names_str = ", ".join(_names[:-1]) + f", and {_names[-1]}" if len(_names) > 2 else " and ".join(_names)
+        _correlated_risk_text = (
+            f"Heads up: With {_names_str} all being {_team} facing the same "
+            f"{_opponent} pitcher tonight, be aware that if that pitcher has himself "
+            f"a night, you're all walking home together."
+        )
+    else:
+        _correlated_risk_text = (
+            "Tonight's top 5 are spread across different games -- no shared-pitcher "
+            "risk to worry about today."
+        )
 
-top5_box = ui.panel(
-    ui.flex(
+    _predicted_count = (_top5_df["source"] == "predicted").sum()
+    if _predicted_count > 0:
+        _predicted_text = (
+            f"{_predicted_count} of these {len(_top5_df)} pick(s) are marked 'predicted' -- "
+            "that team hasn't posted an official lineup yet, so this is our best guess "
+            "based on their most recent game, not a confirmed starter. Re-run the refresh "
+            "closer to game time to firm these up."
+        )
+    else:
+        _predicted_text = "All 5 picks are from officially confirmed lineups."
+
+    top5_content = ui.flex(
         ui.table(top5_simple, show_search=False, density="compact"),
+        ui.text(_predicted_text),
         ui.text(_correlated_risk_text),
         ui.dialog_trigger(
             ui.action_button("Why these picks?"),
@@ -76,7 +96,10 @@ top5_box = ui.panel(
         ),
         direction="column",
         gap="size-100",
-    ),
+    )
+
+top5_box = ui.panel(
+    top5_content,
     title="Top 5 Hit Picks Tonight",
 )
 
@@ -86,8 +109,10 @@ worst5_detail_chart = dx.bar(
     title="Worst 5 tonight -- season PAA allowed",
 )
 
-worst5_box = ui.panel(
-    ui.flex(
+if worst5_pitchers_tonight.size == 0:
+    worst5_content = ui.text("No probable starting pitchers posted yet for tonight -- check back later.")
+else:
+    worst5_content = ui.flex(
         ui.table(worst5_simple, show_search=False, density="compact"),
         ui.dialog_trigger(
             ui.action_button("Why these picks?"),
@@ -100,7 +125,10 @@ worst5_box = ui.panel(
         ),
         direction="column",
         gap="size-100",
-    ),
+    )
+
+worst5_box = ui.panel(
+    worst5_content,
     title="Worst 5 Starting Pitchers Tonight",
 )
 
@@ -211,7 +239,7 @@ leaderboard_box = ui.panel(
         direction="column",
         gap="size-100",
     ),
-    title="Leaderboard",
+    title="Who's Hot",
 )
 
 backfit_view = backfit_daily_picks_2026.select()
@@ -232,10 +260,19 @@ backfit_box = ui.panel(
     title="Backfit Streak",
 )
 
+# ---------- Last updated ----------
+
+_last_updated_df = to_pandas(last_updated)
+_last_updated_str = _last_updated_df["last_updated"][0]
+last_updated_box = ui.panel(
+    ui.text(f"Last updated: {_last_updated_str}  (run daily_refresh.py to refresh)"),
+)
+
 # ---------- Assemble ----------
 
 bts_dashboard = ui.dashboard(
     ui.column(
+        ui.row(last_updated_box, height=1),
         ui.row(top5_box, worst5_box, changes_box, height=3),
         ui.row(hindsight_box, height=4),
         ui.row(season_trend_box, leaderboard_box, backfit_box, height=3),

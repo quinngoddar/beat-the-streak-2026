@@ -26,9 +26,40 @@ MIN_SEASON_PA = 75
 WINDOW = 10
 
 
+def _build_lineup_pool():
+    """Combine tonight's confirmed lineups with a predicted-lineup fallback
+    for any team that hasn't posted an official lineup yet. Confirmed always
+    wins when available; predicted (each team's most recent game) fills the
+    gap and is clearly tagged so the dashboard can flag it as unofficial."""
+    confirmed = pd.read_csv("data/todays_lineups.csv")
+    confirmed = confirmed[confirmed["status"].isin(NOT_STARTED)].copy()
+    confirmed["source"] = "confirmed"
+
+    probables = pd.read_csv("data/todays_probable_pitchers.csv")
+    probables = probables[probables["status"].isin(NOT_STARTED)]
+    tonight_opponent = probables.drop_duplicates(subset="team").set_index("team")["opponent"]
+
+    teams_confirmed = set(confirmed["team"].unique())
+    teams_tonight = set(probables["team"].unique())
+    teams_needing_prediction = teams_tonight - teams_confirmed
+
+    try:
+        predicted = pd.read_csv("data/predicted_lineups.csv")
+    except FileNotFoundError:
+        predicted = pd.DataFrame(columns=confirmed.columns)
+
+    predicted = predicted[predicted["team"].isin(teams_needing_prediction)].copy()
+    if len(predicted):
+        predicted["opponent"] = predicted["team"].map(tonight_opponent)
+        predicted["source"] = "predicted"
+        predicted["status"] = "Predicted"
+
+    combined_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "source"]
+    return pd.concat([confirmed[combined_cols], predicted.reindex(columns=combined_cols)], ignore_index=True)
+
+
 def build_top5_hitters():
-    lineups = pd.read_csv("data/todays_lineups.csv")
-    lineups = lineups[lineups["status"].isin(NOT_STARTED)]
+    lineups = _build_lineup_pool()
 
     raw = pd.read_csv("data/batting_game_logs_2026.csv", parse_dates=["game_date"])
 
@@ -48,7 +79,7 @@ def build_top5_hitters():
     joined = joined.drop_duplicates(subset="batter_id")
     top5 = joined.sort_values("trailing_paa", ascending=False).head(5).reset_index(drop=True)
     top5["rank"] = top5.index + 1
-    return top5[["rank", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa", "season_pa", "stats_as_of"]]
+    return top5[["rank", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa", "season_pa", "stats_as_of", "source"]]
 
 
 def build_worst5_pitchers():

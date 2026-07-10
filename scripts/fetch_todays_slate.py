@@ -18,44 +18,57 @@ import requests
 SCHEDULE_URL = "https://statsapi.mlb.com/api/v1/schedule"
 
 
-def fetch_schedule(game_date: str) -> dict:
-    params = {"sportId": 1, "date": game_date, "hydrate": "probablePitcher,lineups"}
+def fetch_schedule(start_date: str, end_date: str | None = None) -> dict:
+    params = {
+        "sportId": 1, "date": start_date, "hydrate": "probablePitcher,lineups",
+    }
+    if end_date is not None:
+        params = {"sportId": 1, "startDate": start_date, "endDate": end_date, "hydrate": "probablePitcher,lineups"}
     resp = requests.get(SCHEDULE_URL, params=params, timeout=30)
     resp.raise_for_status()
     return resp.json()
 
 
-def parse_slate(schedule: dict, game_date: str):
+def parse_slate(schedule: dict, game_date: str | None = None):
+    """Parse a schedule response, which may span one date (today) or a range.
+    `game_date` is only used as a fallback if a date entry is missing its own
+    `date` field; normally each entry's own date is used, which is what makes
+    range queries (for building predicted lineups from recent games) work."""
     batters, pitchers = [], []
+    batter_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "position"]
+    pitcher_cols = ["game_pk", "game_date", "status", "team", "opponent", "pitcher_id", "pitcher_name"]
+
     dates = schedule.get("dates", [])
     if not dates:
-        return pd.DataFrame(batters), pd.DataFrame(pitchers)
+        return pd.DataFrame(batters, columns=batter_cols), pd.DataFrame(pitchers, columns=pitcher_cols)
 
-    for game in dates[0]["games"]:
-        game_pk = game["gamePk"]
-        status = game["status"]["detailedState"]
-        for side in ("home", "away"):
-            team = game["teams"][side]["team"]["name"]
-            opponent = game["teams"]["away" if side == "home" else "home"]["team"]["name"]
+    for date_entry in dates:
+        entry_date = date_entry.get("date", game_date)
+        for game in date_entry["games"]:
+            game_pk = game["gamePk"]
+            status = game["status"]["detailedState"]
+            for side in ("home", "away"):
+                team = game["teams"][side]["team"]["name"]
+                opponent = game["teams"]["away" if side == "home" else "home"]["team"]["name"]
 
-            pp = game["teams"][side].get("probablePitcher")
-            if pp:
-                pitchers.append({
-                    "game_pk": game_pk, "game_date": game_date, "status": status,
-                    "team": team, "opponent": opponent,
-                    "pitcher_id": pp["id"], "pitcher_name": pp["fullName"],
-                })
+                pp = game["teams"][side].get("probablePitcher")
+                if pp:
+                    pitchers.append({
+                        "game_pk": game_pk, "game_date": entry_date, "status": status,
+                        "team": team, "opponent": opponent,
+                        "pitcher_id": pp["id"], "pitcher_name": pp["fullName"],
+                    })
 
-            lineup_key = f"{side}Players"
-            for player in game.get("lineups", {}).get(lineup_key, []):
-                batters.append({
-                    "game_pk": game_pk, "game_date": game_date, "status": status,
-                    "team": team, "opponent": opponent,
-                    "batter_id": player["id"], "batter_name": player["fullName"],
-                    "position": player.get("primaryPosition", {}).get("abbreviation", ""),
-                })
+                lineup_key = f"{side}Players"
+                for player in game.get("lineups", {}).get(lineup_key, []):
+                    batters.append({
+                        "game_pk": game_pk, "game_date": entry_date, "status": status,
+                        "team": team, "opponent": opponent,
+                        "batter_id": player["id"], "batter_name": player["fullName"],
+                        "position": player.get("primaryPosition", {}).get("abbreviation", ""),
+                    })
 
-    return pd.DataFrame(batters), pd.DataFrame(pitchers)
+    return pd.DataFrame(batters, columns=batter_cols), pd.DataFrame(pitchers, columns=pitcher_cols)
 
 
 def main():

@@ -1,0 +1,70 @@
+"""
+One-command daily refresh: reruns the entire pipeline in dependency order,
+loads every result into Deephaven, stamps a last-updated timestamp, and
+rebuilds the live dashboard. Run this once a day (or any time you want to
+make sure everything reflects the latest games/lineups) instead of running
+each step by hand.
+"""
+import subprocess
+import sys
+from datetime import datetime
+
+import pandas as pd
+
+VENV_PY = sys.executable
+
+PIPELINE_STEPS = [
+    "fetch_2026_batting_logs.py",
+    "fetch_pitcher_season_stats.py",
+    "backfit_model.py",
+    "build_leaderboard.py",
+    "fetch_jersey_popularity.py",
+    "hindsight_2020.py",
+    "build_predicted_lineups.py",
+    "refresh_and_check_scratches.py",
+]
+
+LOAD_STEPS = [
+    ("data/batting_game_logs_2026.csv", "batting_game_logs_2026"),
+    ("data/backfit_daily_picks_2026.csv", "backfit_daily_picks_2026"),
+    ("data/current_leaderboard_2026.csv", "current_leaderboard_2026"),
+    ("data/hindsight_2020_26d.csv", "hindsight_2020_26d"),
+    ("data/hindsight_wall_2026.csv", "hindsight_wall_2026"),
+    ("data/hindsight_regulars_2026.csv", "hindsight_regulars_2026"),
+    ("data/jersey_popularity_pool.csv", "jersey_popularity_pool"),
+    ("data/top5_tonight.csv", "top5_tonight"),
+    ("data/worst5_pitchers_tonight.csv", "worst5_pitchers_tonight"),
+    ("data/scratch_log.csv", "scratch_log"),
+]
+
+
+def run(script: str):
+    print(f"\n{'=' * 60}\nRunning {script}\n{'=' * 60}")
+    subprocess.run([VENV_PY, f"scripts/{script}"], check=True)
+
+
+def main():
+    for script in PIPELINE_STEPS:
+        run(script)
+
+    print(f"\n{'=' * 60}\nLoading everything into Deephaven\n{'=' * 60}")
+    for csv_path, table_name in LOAD_STEPS:
+        subprocess.run([VENV_PY, "scripts/load_into_deephaven.py", csv_path, table_name], check=True)
+
+    now = datetime.now()
+    pd.DataFrame([{"last_updated": now.strftime("%Y-%m-%d %I:%M %p")}]).to_csv(
+        "data/last_updated.csv", index=False
+    )
+    subprocess.run(
+        [VENV_PY, "scripts/load_into_deephaven.py", "data/last_updated.csv", "last_updated"], check=True
+    )
+
+    print(f"\n{'=' * 60}\nRebuilding dashboard\n{'=' * 60}")
+    run("build_full_dashboard.py")
+
+    print(f"\nDaily refresh complete at {now.strftime('%Y-%m-%d %I:%M %p')}.")
+    print("Close any existing bts_dashboard tab in Deephaven and reopen it to see the refreshed data.")
+
+
+if __name__ == "__main__":
+    main()
