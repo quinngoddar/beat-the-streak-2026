@@ -84,6 +84,19 @@ else:
     else:
         _predicted_text = "All 5 picks are from officially confirmed lineups."
 
+    def _top5_reason_line(row):
+        source_note = " (predicted lineup, not yet confirmed)" if row["source"] == "predicted" else ""
+        return (
+            f"#{row['rank']}: {row['batter_name']} -- {row['team']} vs {row['opponent']}. "
+            f"Hitting {row['trailing_paa']:.3f} PAA over his last {row['trailing_pa']:.0f} plate "
+            f"appearances, with {row['season_pa']:.0f} PA this season overall.{source_note}"
+        )
+
+    top5_reason_lines = ui.flex(
+        *[ui.text(_top5_reason_line(row)) for _, row in _top5_df.iterrows()],
+        direction="column", gap="size-100",
+    )
+
     top5_content = ui.flex(
         ui.table(top5_simple, show_search=False, density="compact"),
         ui.text(_predicted_text),
@@ -94,7 +107,7 @@ else:
                 ui.heading("Reasoning: trailing 10-game form (min 30 trailing PA, min 75 season PA)"),
                 ui.content(
                     ui.flex(
-                        ui.table(top5_tonight.select(), show_search=False),
+                        top5_reason_lines,
                         top5_detail_chart,
                         direction="column",
                         gap="size-200",
@@ -122,6 +135,21 @@ worst5_detail_chart = dx.bar(
 if worst5_pitchers_tonight.size == 0:
     worst5_content = ui.text("No probable starting pitchers posted yet for tonight -- check back later.")
 else:
+    _worst5_df = to_pandas(worst5_pitchers_tonight)
+
+    def _worst5_reason_line(row):
+        return (
+            f"#{row['rank']}: {row['pitcher_name']} -- {row['team']} vs {row['opponent']}. "
+            f"Opponents are hitting {row['paa_allowed']:.3f} per plate appearance and "
+            f"{row['baa']:.3f} batting average against him, over {row['batters_faced']:.0f} "
+            f"batters faced this season."
+        )
+
+    worst5_reason_lines = ui.flex(
+        *[ui.text(_worst5_reason_line(row)) for _, row in _worst5_df.iterrows()],
+        direction="column", gap="size-100",
+    )
+
     worst5_content = ui.flex(
         ui.table(worst5_simple, show_search=False, density="compact"),
         ui.dialog_trigger(
@@ -130,7 +158,7 @@ else:
                 ui.heading("Reasoning: season-to-date hits allowed per PA faced"),
                 ui.content(
                     ui.flex(
-                        ui.table(worst5_pitchers_tonight.select(), show_search=False),
+                        worst5_reason_lines,
                         worst5_detail_chart,
                         direction="column",
                         gap="size-200",
