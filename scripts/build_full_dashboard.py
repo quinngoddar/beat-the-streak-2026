@@ -174,7 +174,7 @@ else:
 
 worst5_box = ui.panel(
     worst5_content,
-    title="Worst 5 Starting Pitchers Tonight",
+    title="Worst 5 Pitchers Tonight",
 )
 
 try:
@@ -413,10 +413,10 @@ last_updated_box = ui.panel(
 bts_dashboard = ui.dashboard(
     ui.column(
         ui.row(last_updated_box, height=1),
-        ui.row(top5_box, worst5_box, track_record_box, height=3),
+        ui.row(top5_box, worst5_box, track_record_box, height=5),
         ui.row(hindsight_box, height=4),
-        ui.row(season_trend_box, leaderboard_box, backfit_box, height=3),
-        ui.row(winding_up_box, height=3),
+        ui.row(season_trend_box, leaderboard_box, backfit_box, height=5),
+        ui.row(winding_up_box, height=4),
     )
 )
 """
