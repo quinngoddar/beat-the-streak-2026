@@ -94,7 +94,7 @@ else:
                 ui.heading("Reasoning: trailing 10-game form (min 30 trailing PA, min 75 season PA)"),
                 ui.content(
                     ui.flex(
-                        ui.table(top5_tonight, show_search=False),
+                        ui.table(top5_tonight.select(), show_search=False),
                         top5_detail_chart,
                         direction="column",
                         gap="size-200",
@@ -130,7 +130,7 @@ else:
                 ui.heading("Reasoning: season-to-date hits allowed per PA faced"),
                 ui.content(
                     ui.flex(
-                        ui.table(worst5_pitchers_tonight, show_search=False),
+                        ui.table(worst5_pitchers_tonight.select(), show_search=False),
                         worst5_detail_chart,
                         direction="column",
                         gap="size-200",
