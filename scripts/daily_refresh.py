@@ -13,6 +13,14 @@ import pandas as pd
 
 VENV_PY = sys.executable
 
+# top5_tonight/worst5_pitchers_tonight are referenced directly (not through a
+# try/except) elsewhere in the dashboard build, so always attempt to load
+# them even at 0 rows -- in practice the predicted-lineup fallback means they
+# almost never actually come back empty. Tables that legitimately are empty
+# on a routine basis (no lineup changes today, no scored picks yet) are safe
+# to skip since the dashboard already handles those being unbound.
+ALWAYS_LOAD = {"top5_tonight", "worst5_pitchers_tonight"}
+
 PIPELINE_STEPS = [
     "fetch_2026_batting_logs.py",
     "fetch_pitcher_season_stats.py",
@@ -63,6 +71,15 @@ def main():
 
     print(f"\n{'=' * 60}\nLoading everything into Deephaven\n{'=' * 60}")
     for csv_path, table_name in LOAD_STEPS:
+        # A 0-data-row CSV (e.g. "no lineup changes today") has been observed
+        # to hang Deephaven's Flight import indefinitely, even after fixing
+        # the Arrow null-type issue that seemed related -- the exact cause is
+        # still unclear, so rather than risk hanging the whole daily refresh,
+        # skip loading tables with nothing in them. Downstream dashboard code
+        # already handles a missing/unbound table gracefully.
+        if table_name not in ALWAYS_LOAD and sum(1 for _ in open(csv_path)) <= 1:
+            print(f"Skipping {table_name} -- {csv_path} has no data rows.")
+            continue
         subprocess.run([VENV_PY, "scripts/load_into_deephaven.py", csv_path, table_name], check=True)
 
     now = datetime.now()
