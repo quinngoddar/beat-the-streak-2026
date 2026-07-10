@@ -27,6 +27,7 @@ PIPELINE_STEPS = [
     "fetch_hr_rate_stats.py",
     "fetch_game_daynight.py",
     "fetch_savant_splits.py",
+    "fetch_advanced_metrics.py",
     "backfit_model.py",
     "build_leaderboard.py",
     "fetch_jersey_popularity.py",
@@ -57,6 +58,7 @@ LOAD_STEPS = [
     ("data/winding_up.csv", "winding_up"),
     ("data/batter_savant_splits_2026.csv", "batter_savant_splits_2026"),
     ("data/pitcher_profiles_2026.csv", "pitcher_profiles_2026"),
+    ("data/advanced_batter_metrics_2026.csv", "advanced_batter_metrics_2026"),
 ]
 
 

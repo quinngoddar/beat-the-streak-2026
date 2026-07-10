@@ -42,11 +42,11 @@ import pandas as pd
 
 top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent", "source"]).select()
 top5_detail_chart = dx.bar(
-    top5_tonight.select(), x="batter_name", y="trailing_paa",
-    title="Top 5 tonight -- trailing 10-game PAA",
+    top5_tonight.select(), x="batter_name", y="composite_score",
+    title="Top 5 tonight -- composite score (trailing form + matchup + quality metrics)",
 )
 
-_top5_df = to_pandas(top5_tonight)
+_top5_df = to_pandas(top5_tonight.select())
 
 if len(_top5_df) == 0:
     top5_content = ui.text(
@@ -87,9 +87,12 @@ else:
     def _top5_reason_line(row):
         source_note = " (predicted lineup, not yet confirmed)" if row["source"] == "predicted" else ""
         matchup_note = row.get("matchup_note")
-        matchup_str = f" Matchup: {matchup_note}." if isinstance(matchup_note, str) and matchup_note else ""
+        # matchup_note already reads as its own complete sentences ("Matchup:
+        # ... Underlying skill: ...") -- append as-is, don't re-wrap it.
+        matchup_str = f" {matchup_note}" if isinstance(matchup_note, str) and matchup_note else ""
+        score_note = f" (composite score: {row['composite_score']:.3f})" if pd.notna(row.get("composite_score")) else ""
         return (
-            f"#{row['rank']}: {row['batter_name']} -- {row['team']} vs {row['opponent']}. "
+            f"#{row['rank']}: {row['batter_name']} -- {row['team']} vs {row['opponent']}{score_note}. "
             f"Hitting {row['trailing_paa']:.3f} PAA over his last {row['trailing_pa']:.0f} plate "
             f"appearances, with {row['season_pa']:.0f} PA this season overall.{source_note}{matchup_str}"
         )
@@ -137,7 +140,7 @@ worst5_detail_chart = dx.bar(
 if worst5_pitchers_tonight.size == 0:
     worst5_content = ui.text("No probable starting pitchers posted yet for tonight -- check back later.")
 else:
-    _worst5_df = to_pandas(worst5_pitchers_tonight)
+    _worst5_df = to_pandas(worst5_pitchers_tonight.select())
 
     def _worst5_reason_line(row):
         profile_note = row.get("pitcher_profile_note")
@@ -182,7 +185,7 @@ worst5_box = ui.panel(
 )
 
 try:
-    _track_df = to_pandas(pick_track_record)
+    _track_df = to_pandas(pick_track_record.select())
 except Exception:
     _track_df = None
 
@@ -244,7 +247,7 @@ hindsight_regulars_chart = dx.bar(
     title="Meet your regulars -- how many of the 26 days each popular player carried",
 )
 
-_hindsight_df = to_pandas(hindsight_2020_26d.sort("game_date"))
+_hindsight_df = to_pandas(hindsight_2020_26d.sort("game_date").select())
 _hindsight_df["_date_label"] = _hindsight_df["game_date"].dt.strftime("%b %-d")
 
 def _pick_line(row):
@@ -370,7 +373,7 @@ backfit_box = ui.panel(
 # ---------- Row 4: Winding Up ----------
 
 try:
-    _winding_df = to_pandas(winding_up)
+    _winding_df = to_pandas(winding_up.select())
 except Exception:
     _winding_df = pd.DataFrame()
 
@@ -406,7 +409,7 @@ winding_up_box = ui.panel(
 
 # ---------- Last updated ----------
 
-_last_updated_df = to_pandas(last_updated)
+_last_updated_df = to_pandas(last_updated.select())
 _last_updated_str = _last_updated_df["last_updated"][0]
 last_updated_box = ui.panel(
     ui.text(f"Last updated: {_last_updated_str}  (run daily_refresh.py to refresh)"),

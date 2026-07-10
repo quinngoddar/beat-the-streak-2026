@@ -65,6 +65,69 @@ def _build_lineup_pool():
     return pool
 
 
+def _load_scoring_ingredients():
+    """Everything needed to score candidates on more than trailing form alone:
+    Savant splits (day/night, platoon, season baseline PAA), advanced quality
+    metrics (xBA, K%, BACON/xBACON, hard-hit%, sweet-spot%), their league
+    averages, and opposing pitcher profiles (for the platoon lookup)."""
+    splits = pd.read_csv("data/batter_savant_splits_2026.csv").rename(columns={"batter": "batter_id"})
+    adv = pd.read_csv("data/advanced_batter_metrics_2026.csv").rename(columns={"batter": "batter_id"})
+    league_avg = pd.read_csv("data/league_avg_batter_metrics_2026.csv").set_index("metric")["league_avg"]
+    pitchers = pd.read_csv("data/pitcher_profiles_2026.csv").rename(columns={"pitcher": "opp_pitcher_id"})
+    return splits, adv, league_avg, pitchers
+
+
+def _compute_composite_scores(candidates: pd.DataFrame) -> pd.DataFrame:
+    """Blend trailing form (the anchor) with matchup context and underlying
+    quality-of-contact metrics into one score, so Baseball Savant data
+    affects which players get picked, not just how we explain the pick.
+    Weights are modest by design: trailing form should still dominate, these
+    are nudges up or down, not a full re-ranking from scratch."""
+    splits, adv, league_avg, pitchers = _load_scoring_ingredients()
+
+    df = candidates.merge(splits, on="batter_id", how="left", suffixes=("", "_split"))
+    df = df.merge(adv, on="batter_id", how="left", suffixes=("", "_adv"))
+    df = df.merge(pitchers, on="opp_pitcher_id", how="left", suffixes=("", "_pitcher"))
+
+    def day_night_delta(row):
+        dn = row.get("day_night")
+        if dn not in ("day", "night"):
+            return 0.0
+        paa_col, pa_col = f"paa_{dn}", f"pa_{dn}"
+        if pd.isna(row.get(pa_col)) or row[pa_col] < MIN_SPLIT_PA or pd.isna(row.get("season_paa")):
+            return 0.0
+        return max(min(row[paa_col] - row["season_paa"], 0.10), -0.10)
+
+    def platoon_delta(row):
+        throws = row.get("throws")
+        if throws not in ("L", "R"):
+            return 0.0
+        hand = "LHP" if throws == "L" else "RHP"
+        paa_col, pa_col = f"paa_vs_{hand}", f"pa_vs_{hand}"
+        if pd.isna(row.get(pa_col)) or row[pa_col] < MIN_SPLIT_PA or pd.isna(row.get("season_paa")):
+            return 0.0
+        return max(min(row[paa_col] - row["season_paa"], 0.10), -0.10)
+
+    df["day_night_delta"] = df.apply(day_night_delta, axis=1)
+    df["platoon_delta"] = df.apply(platoon_delta, axis=1)
+
+    def vs_league(col):
+        return (df[col] - league_avg[col]).fillna(0)
+
+    df["contact_bonus"] = 0.15 * vs_league("contact_rate")
+    df["quality_bonus"] = 0.15 * vs_league("bacon") + 0.15 * vs_league("xbacon")
+    df["skill_bonus"] = 0.10 * vs_league("xba") + 0.05 * vs_league("hard_hit_pct") + 0.05 * vs_league("sweet_spot_pct")
+    df["matchup_bonus"] = 0.4 * df["day_night_delta"] + 0.4 * df["platoon_delta"]
+
+    df["composite_score"] = (
+        df["trailing_paa"] + df["matchup_bonus"] + df["contact_bonus"] + df["quality_bonus"] + df["skill_bonus"]
+    )
+    return df
+
+
+MIN_SPLIT_PA = 20
+
+
 def build_top5_hitters():
     lineups = _build_lineup_pool()
 
@@ -80,14 +143,23 @@ def build_top5_hitters():
     latest = latest.merge(season_pa.rename_axis("batter_id"), on="batter_id", how="left")
 
     joined = lineups.merge(latest, on="batter_id", how="inner")
-    joined = joined[
+    candidates = joined[
         (joined["trailing_pa"] >= MIN_TRAILING_PA) & (joined["season_pa"] >= MIN_SEASON_PA)
-    ]
-    joined = joined.drop_duplicates(subset="batter_id")
-    top5 = joined.sort_values("trailing_paa", ascending=False).head(5).reset_index(drop=True)
+    ].drop_duplicates(subset="batter_id")
+
+    scored = _compute_composite_scores(candidates)
+    top5 = scored.sort_values("composite_score", ascending=False).head(5).reset_index(drop=True)
     top5["rank"] = top5.index + 1
-    return top5[["rank", "batter_id", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa",
-                 "season_pa", "stats_as_of", "source", "day_night", "opp_pitcher_id"]]
+
+    out_cols = [
+        "rank", "batter_id", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa",
+        "season_pa", "stats_as_of", "source", "day_night", "opp_pitcher_id", "composite_score",
+        "day_night_delta", "platoon_delta", "matchup_bonus", "contact_bonus", "quality_bonus", "skill_bonus",
+        "season_paa", "k_pct", "contact_rate", "bacon", "xbacon", "xba", "hard_hit_pct", "sweet_spot_pct",
+        "throws", "best_pitch_type", "best_pitch_paa", "best_pitch_pa", "primary_pitch_type", "primary_pitch_pct",
+        "paa_day", "paa_night", "pa_day", "pa_night", "paa_vs_LHP", "paa_vs_RHP", "pa_vs_LHP", "pa_vs_RHP",
+    ]
+    return top5.reindex(columns=out_cols)
 
 
 def build_worst5_pitchers():
