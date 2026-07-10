@@ -26,8 +26,16 @@ def main():
     # full table silently corrupted every column whose Field object was passed
     # through unchanged, leaving only the rebuilt (large_string->string) column
     # intact after the round-trip through Deephaven's Flight import.
+    # A 0-row CSV (e.g. "no changes today") can't have its column types
+    # inferred by pandas, so every column comes through as Arrow's untyped
+    # `null` type -- which appears to hang Deephaven's Flight import
+    # entirely (not just render wrong, actually hang). Give those columns a
+    # concrete type too, same set_column-in-place approach as large_string.
     for i, field in enumerate(arrow_table.schema):
         if field.type == pa.large_string():
+            new_field = field.with_type(pa.string())
+            arrow_table = arrow_table.set_column(i, new_field, arrow_table.column(i).cast(pa.string()))
+        elif field.type == pa.null():
             new_field = field.with_type(pa.string())
             arrow_table = arrow_table.set_column(i, new_field, arrow_table.column(i).cast(pa.string()))
 
