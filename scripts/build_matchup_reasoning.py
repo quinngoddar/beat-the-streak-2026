@@ -13,6 +13,7 @@ split as if it were meaningful.
 import pandas as pd
 
 MIN_SPLIT_PA = 20
+MEANINGFUL_DIFF = 0.025  # smaller than this and we call it "in line", not a real effect
 
 PITCH_TYPE_NAMES = {
     "FF": "four-seam fastball", "SI": "sinker", "FC": "cutter",
@@ -21,8 +22,28 @@ PITCH_TYPE_NAMES = {
 }
 
 
+def _compare_to_season(split_paa: float, season_paa: float) -> str:
+    """Compare a split rate to the player's own season-long baseline (NOT to
+    his trailing hot-streak number -- that would make almost every split look
+    like a letdown, since a short hot window is naturally higher than a
+    longer, more regressed average). Explicitly says whether this is a boost,
+    a dip, or a wash, rather than leaving the reader to do the math."""
+    diff = split_paa - season_paa
+    if diff >= MEANINGFUL_DIFF:
+        return f"a real boost over his {season_paa:.3f} season average"
+    elif diff <= -MEANINGFUL_DIFF:
+        return f"below his {season_paa:.3f} season average -- a caution flag on an otherwise hot pick"
+    else:
+        return f"right in line with his {season_paa:.3f} season average"
+
+
 def build_top5_notes():
     top5 = pd.read_csv("data/top5_tonight.csv")
+    # This script overwrites top5_tonight.csv in place, so re-running it
+    # (e.g. via a second daily_refresh.py pass) would otherwise read its own
+    # already-enriched output and append a second matchup_note column -- drop
+    # any prior run's column first so this stays safely re-runnable.
+    top5 = top5.drop(columns=["matchup_note"], errors="ignore")
     splits = pd.read_csv("data/batter_savant_splits_2026.csv").rename(columns={"batter": "batter_id"})
     pitchers = pd.read_csv("data/pitcher_profiles_2026.csv").rename(columns={"pitcher": "opp_pitcher_id"})
 
@@ -33,18 +54,29 @@ def build_top5_notes():
     for _, row in merged.iterrows():
         parts = []
 
+        season_paa = row.get("season_paa")
+        has_baseline = pd.notna(season_paa)
+
         dn = row.get("day_night")
         if dn in ("day", "night"):
             paa_col, pa_col = f"paa_{dn}", f"pa_{dn}"
             if pd.notna(row.get(pa_col)) and row[pa_col] >= MIN_SPLIT_PA:
-                parts.append(f"hits {row[paa_col]:.3f} PAA in {dn} games (tonight's a {dn} game)")
+                if has_baseline:
+                    parts.append(f"in {dn} games (tonight's a {dn} game), hits {row[paa_col]:.3f} PAA -- "
+                                 f"{_compare_to_season(row[paa_col], season_paa)}")
+                else:
+                    parts.append(f"hits {row[paa_col]:.3f} PAA in {dn} games (tonight's a {dn} game)")
 
         throws = row.get("throws")
         if throws in ("L", "R"):
             hand_label = "LHP" if throws == "L" else "RHP"
             paa_col, pa_col = f"paa_vs_{hand_label}", f"pa_vs_{hand_label}"
             if pd.notna(row.get(pa_col)) and row[pa_col] >= MIN_SPLIT_PA:
-                parts.append(f"hits {row[paa_col]:.3f} PAA vs {hand_label} (tonight's starter throws {hand_label[:-1]})")
+                if has_baseline:
+                    parts.append(f"vs {hand_label} (tonight's starter throws {hand_label[:-1]}), hits "
+                                 f"{row[paa_col]:.3f} PAA -- {_compare_to_season(row[paa_col], season_paa)}")
+                else:
+                    parts.append(f"hits {row[paa_col]:.3f} PAA vs {hand_label} (tonight's starter throws {hand_label[:-1]})")
 
         best_pitch = row.get("best_pitch_type")
         primary_pitch = row.get("primary_pitch_type")
@@ -67,6 +99,7 @@ def build_top5_notes():
 
 def build_worst5_notes():
     worst5 = pd.read_csv("data/worst5_pitchers_tonight.csv")
+    worst5 = worst5.drop(columns=["pitcher_profile_note"], errors="ignore")
     pitchers = pd.read_csv("data/pitcher_profiles_2026.csv").rename(columns={"pitcher": "pitcher_id"})
 
     merged = worst5.merge(pitchers, on="pitcher_id", how="left")

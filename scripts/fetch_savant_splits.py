@@ -52,7 +52,19 @@ def compute_batter_splits(pitches: pd.DataFrame, daynight: pd.DataFrame) -> pd.D
         [["batter", "best_pitch_type", "best_pitch_paa", "best_pitch_pa"]]
     )
 
+    # Season-long overall baseline PAA per batter -- the correct thing to
+    # compare each split against. Comparing a split to a *trailing hot-streak*
+    # number instead would make almost every split look like a letdown, since
+    # a short hot window is naturally higher than a longer, more regressed
+    # average -- that's a mismatched comparison, not a real signal.
+    season_baseline = (
+        pa_rows.groupby("batter").agg(hits=("is_hit", "sum"), pa=("is_hit", "count")).reset_index()
+    )
+    season_baseline["season_paa"] = season_baseline["hits"] / season_baseline["pa"]
+    season_baseline = season_baseline[["batter", "season_paa"]]
+
     splits = day_night_wide.merge(platoon_wide, on="batter", how="outer").merge(best_pitch, on="batter", how="left")
+    splits = splits.merge(season_baseline, on="batter", how="left")
     return splits
 
 
