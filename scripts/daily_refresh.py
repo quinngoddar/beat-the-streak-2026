@@ -16,6 +16,7 @@ VENV_PY = sys.executable
 PIPELINE_STEPS = [
     "fetch_2026_batting_logs.py",
     "fetch_pitcher_season_stats.py",
+    "fetch_hr_rate_stats.py",
     "backfit_model.py",
     "build_leaderboard.py",
     "fetch_jersey_popularity.py",
@@ -24,6 +25,8 @@ PIPELINE_STEPS = [
     "refresh_and_check_scratches.py",
     "log_daily_picks.py",
     "score_pick_history.py",
+    "fetch_wind_data.py",
+    "build_winding_up.py",
 ]
 
 LOAD_STEPS = [
@@ -39,6 +42,8 @@ LOAD_STEPS = [
     ("data/worst5_pitchers_tonight.csv", "worst5_pitchers_tonight"),
     ("data/scratch_log.csv", "scratch_log"),
     ("data/pick_track_record.csv", "pick_track_record"),
+    ("data/hr_rate_stats_2026.csv", "hr_rate_stats_2026"),
+    ("data/winding_up.csv", "winding_up"),
 ]
 
 

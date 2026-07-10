@@ -6,7 +6,8 @@ every section built so far into one cohesive, interactive app:
   Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Track Record
          (each ranked list; click "Why these picks?" for a full-size detail modal)
   Row 2: "Hindsight 20/20" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 26 days
-  Row 3: Season trend | Who's Hot (vs. league average) | Backfit streak simulation
+  Row 3: Season BA Leaders | Who's Hot (vs. league average) | Backfit streak simulation
+  Row 4: "Winding Up" -- tonight's top 3 blowing-out parks + best HR matchup in each
 
 Every chart is built from a table that's passed through .select() first, even
 if it's just a light .view()/.sort() of an Arrow-imported table: charts built
@@ -24,8 +25,9 @@ Assumes all the underlying tables are already bound in the session from the
 earlier fetch/build scripts (batting_game_logs_2026, current_leaderboard_2026,
 backfit_daily_picks_2026, top5_tonight, worst5_pitchers_tonight,
 hindsight_2020_26d, hindsight_wall_2026, hindsight_regulars_2026,
-jersey_popularity_pool, pick_track_record, last_updated). Run daily_refresh.py
-instead of this script directly to guarantee all of those are fresh.
+jersey_popularity_pool, pick_track_record, hr_rate_stats_2026, winding_up,
+last_updated). Run daily_refresh.py instead of this script directly to
+guarantee all of those are fresh.
 """
 from pydeephaven import Session
 
@@ -333,6 +335,43 @@ backfit_box = ui.panel(
     title="Backfit Streak",
 )
 
+# ---------- Row 4: Winding Up ----------
+
+try:
+    _winding_df = to_pandas(winding_up)
+except Exception:
+    _winding_df = pd.DataFrame()
+
+if len(_winding_df) == 0:
+    winding_up_content = ui.text(
+        "No parks with wind blowing out tonight -- or lineups aren't posted yet "
+        "to identify the best power-hitting matchup. Check back later."
+    )
+else:
+    winding_up_simple = winding_up.view(
+        ["rank", "team", "opponent", "park_name", "wind_speed_mph", "wind_from", "best_hr_batter"]
+    ).select()
+    _why_lines = [ui.text(f"#{row['rank']}: {row['why_text']}") for _, row in _winding_df.iterrows()]
+
+    winding_up_content = ui.flex(
+        ui.text(
+            "Tonight's top 3 ballparks with wind blowing OUT (helping fly balls carry), "
+            "paired with whoever in that specific game has the best home run rate this "
+            "season. We only claim 'blowing out vs in' here, not a specific field side -- "
+            "we don't have precise enough ballpark orientation data to safely claim more "
+            "than that."
+        ),
+        ui.table(winding_up_simple, show_search=False, density="compact"),
+        ui.flex(*_why_lines, direction="column", gap="size-50"),
+        direction="column",
+        gap="size-100",
+    )
+
+winding_up_box = ui.panel(
+    winding_up_content,
+    title="Winding Up",
+)
+
 # ---------- Last updated ----------
 
 _last_updated_df = to_pandas(last_updated)
@@ -349,6 +388,7 @@ bts_dashboard = ui.dashboard(
         ui.row(top5_box, worst5_box, track_record_box, height=3),
         ui.row(hindsight_box, height=4),
         ui.row(season_trend_box, leaderboard_box, backfit_box, height=3),
+        ui.row(winding_up_box, height=3),
     )
 )
 """
