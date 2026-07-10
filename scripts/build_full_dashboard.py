@@ -86,10 +86,12 @@ else:
 
     def _top5_reason_line(row):
         source_note = " (predicted lineup, not yet confirmed)" if row["source"] == "predicted" else ""
+        matchup_note = row.get("matchup_note")
+        matchup_str = f" Matchup: {matchup_note}." if isinstance(matchup_note, str) and matchup_note else ""
         return (
             f"#{row['rank']}: {row['batter_name']} -- {row['team']} vs {row['opponent']}. "
             f"Hitting {row['trailing_paa']:.3f} PAA over his last {row['trailing_pa']:.0f} plate "
-            f"appearances, with {row['season_pa']:.0f} PA this season overall.{source_note}"
+            f"appearances, with {row['season_pa']:.0f} PA this season overall.{source_note}{matchup_str}"
         )
 
     top5_reason_lines = ui.flex(
@@ -138,11 +140,13 @@ else:
     _worst5_df = to_pandas(worst5_pitchers_tonight)
 
     def _worst5_reason_line(row):
+        profile_note = row.get("pitcher_profile_note")
+        profile_str = f" Profile: {profile_note}." if isinstance(profile_note, str) and profile_note else ""
         return (
             f"#{row['rank']}: {row['pitcher_name']} -- {row['team']} vs {row['opponent']}. "
             f"Opponents are hitting {row['paa_allowed']:.3f} per plate appearance and "
             f"{row['baa']:.3f} batting average against him, over {row['batters_faced']:.0f} "
-            f"batters faced this season."
+            f"batters faced this season.{profile_str}"
         )
 
     worst5_reason_lines = ui.flex(

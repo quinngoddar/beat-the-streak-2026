@@ -38,6 +38,8 @@ def _build_lineup_pool():
     probables = pd.read_csv("data/todays_probable_pitchers.csv")
     probables = probables[probables["status"].isin(NOT_STARTED)]
     tonight_opponent = probables.drop_duplicates(subset="team").set_index("team")["opponent"]
+    tonight_daynight = probables.drop_duplicates(subset="team").set_index("team")["day_night"]
+    tonight_opp_pitcher = probables.drop_duplicates(subset="team").set_index("team")["pitcher_id"]
 
     teams_confirmed = set(confirmed["team"].unique())
     teams_tonight = set(probables["team"].unique())
@@ -51,11 +53,16 @@ def _build_lineup_pool():
     predicted = predicted[predicted["team"].isin(teams_needing_prediction)].copy()
     if len(predicted):
         predicted["opponent"] = predicted["team"].map(tonight_opponent)
+        predicted["day_night"] = predicted["team"].map(tonight_daynight)
         predicted["source"] = "predicted"
         predicted["status"] = "Predicted"
 
-    combined_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "source"]
-    return pd.concat([confirmed[combined_cols], predicted.reindex(columns=combined_cols)], ignore_index=True)
+    combined_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "source", "day_night"]
+    pool = pd.concat([confirmed[combined_cols], predicted.reindex(columns=combined_cols)], ignore_index=True)
+    # opposing starter's pitcher_id -- the team's opponent is who they're
+    # facing, so look up that opponent's probable pitcher
+    pool["opp_pitcher_id"] = pool["opponent"].map(tonight_opp_pitcher)
+    return pool
 
 
 def build_top5_hitters():
@@ -79,7 +86,8 @@ def build_top5_hitters():
     joined = joined.drop_duplicates(subset="batter_id")
     top5 = joined.sort_values("trailing_paa", ascending=False).head(5).reset_index(drop=True)
     top5["rank"] = top5.index + 1
-    return top5[["rank", "batter_id", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa", "season_pa", "stats_as_of", "source"]]
+    return top5[["rank", "batter_id", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa",
+                 "season_pa", "stats_as_of", "source", "day_night", "opp_pitcher_id"]]
 
 
 def build_worst5_pitchers():
@@ -96,7 +104,8 @@ def build_worst5_pitchers():
     joined = joined.drop_duplicates(subset="pitcher_id")
     worst5 = joined.sort_values("paa_allowed", ascending=False).head(5).reset_index(drop=True)
     worst5["rank"] = worst5.index + 1
-    return worst5[["rank", "pitcher_name", "team", "opponent", "paa_allowed", "baa", "batters_faced"]]
+    return worst5[["rank", "pitcher_id", "pitcher_name", "team", "opponent", "paa_allowed", "baa",
+                   "batters_faced", "day_night"]]
 
 
 def main():

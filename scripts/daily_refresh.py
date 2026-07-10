@@ -17,12 +17,15 @@ PIPELINE_STEPS = [
     "fetch_2026_batting_logs.py",
     "fetch_pitcher_season_stats.py",
     "fetch_hr_rate_stats.py",
+    "fetch_game_daynight.py",
+    "fetch_savant_splits.py",
     "backfit_model.py",
     "build_leaderboard.py",
     "fetch_jersey_popularity.py",
     "hindsight_2020.py",
     "build_predicted_lineups.py",
     "refresh_and_check_scratches.py",
+    "build_matchup_reasoning.py",
     "log_daily_picks.py",
     "score_pick_history.py",
     "fetch_wind_data.py",
@@ -44,6 +47,8 @@ LOAD_STEPS = [
     ("data/pick_track_record.csv", "pick_track_record"),
     ("data/hr_rate_stats_2026.csv", "hr_rate_stats_2026"),
     ("data/winding_up.csv", "winding_up"),
+    ("data/batter_savant_splits_2026.csv", "batter_savant_splits_2026"),
+    ("data/pitcher_profiles_2026.csv", "pitcher_profiles_2026"),
 ]
 
 
