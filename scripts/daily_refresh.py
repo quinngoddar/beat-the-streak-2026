@@ -22,6 +22,8 @@ PIPELINE_STEPS = [
     "hindsight_2020.py",
     "build_predicted_lineups.py",
     "refresh_and_check_scratches.py",
+    "log_daily_picks.py",
+    "score_pick_history.py",
 ]
 
 LOAD_STEPS = [
@@ -35,6 +37,7 @@ LOAD_STEPS = [
     ("data/top5_tonight.csv", "top5_tonight"),
     ("data/worst5_pitchers_tonight.csv", "worst5_pitchers_tonight"),
     ("data/scratch_log.csv", "scratch_log"),
+    ("data/pick_track_record.csv", "pick_track_record"),
 ]
 
 
@@ -58,6 +61,9 @@ def main():
     subprocess.run(
         [VENV_PY, "scripts/load_into_deephaven.py", "data/last_updated.csv", "last_updated"], check=True
     )
+
+    print(f"\n{'=' * 60}\nRunning compute_metrics.py (needs batting_game_logs_2026 already loaded)\n{'=' * 60}")
+    run("compute_metrics.py")
 
     print(f"\n{'=' * 60}\nRebuilding dashboard\n{'=' * 60}")
     run("build_full_dashboard.py")

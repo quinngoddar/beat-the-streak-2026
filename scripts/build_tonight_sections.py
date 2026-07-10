@@ -79,7 +79,7 @@ def build_top5_hitters():
     joined = joined.drop_duplicates(subset="batter_id")
     top5 = joined.sort_values("trailing_paa", ascending=False).head(5).reset_index(drop=True)
     top5["rank"] = top5.index + 1
-    return top5[["rank", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa", "season_pa", "stats_as_of", "source"]]
+    return top5[["rank", "batter_id", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa", "season_pa", "stats_as_of", "source"]]
 
 
 def build_worst5_pitchers():

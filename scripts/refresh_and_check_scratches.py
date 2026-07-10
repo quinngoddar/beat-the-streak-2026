@@ -72,7 +72,7 @@ def main():
     else:
         print("\nNo changes -- all picks still confirmed in current lineups/probables.")
 
-    pd.DataFrame(changes).to_csv(SCRATCH_LOG_PATH, index=False)
+    pd.DataFrame(changes, columns=["category", "change", "player"]).to_csv(SCRATCH_LOG_PATH, index=False)
     new_top5.to_csv(TOP5_PATH, index=False)
     new_worst5.to_csv(WORST5_PATH, index=False)
     print(f"\nUpdated {TOP5_PATH}, {WORST5_PATH}, and {SCRATCH_LOG_PATH}")

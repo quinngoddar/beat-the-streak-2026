@@ -3,7 +3,7 @@ Assemble the full Beat the Streak 2026 dashboard using deephaven.ui, combining
 every section built so far into one cohesive, interactive app:
 
   Row 0: Last updated timestamp
-  Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Recent lineup changes
+  Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Track Record
          (each ranked list; click "Why these picks?" for a full-size detail modal)
   Row 2: "Hindsight 20/20" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 26 days
   Row 3: Season trend | Who's Hot (vs. league average) | Backfit streak simulation
@@ -24,7 +24,7 @@ Assumes all the underlying tables are already bound in the session from the
 earlier fetch/build scripts (batting_game_logs_2026, current_leaderboard_2026,
 backfit_daily_picks_2026, top5_tonight, worst5_pitchers_tonight,
 hindsight_2020_26d, hindsight_wall_2026, hindsight_regulars_2026,
-jersey_popularity_pool, scratch_log, last_updated). Run daily_refresh.py
+jersey_popularity_pool, pick_track_record, last_updated). Run daily_refresh.py
 instead of this script directly to guarantee all of those are fresh.
 """
 from pydeephaven import Session
@@ -34,6 +34,7 @@ from deephaven import agg, ui
 from deephaven.updateby import rolling_avg_tick
 import deephaven.plot.express as dx
 from deephaven.pandas import to_pandas
+import pandas as pd
 
 # ---------- Row 1: tonight's picks ----------
 
@@ -89,7 +90,14 @@ else:
             ui.action_button("Why these picks?"),
             ui.dialog(
                 ui.heading("Reasoning: trailing 10-game form (min 30 trailing PA, min 75 season PA)"),
-                ui.content(ui.table(top5_tonight, show_search=False), top5_detail_chart),
+                ui.content(
+                    ui.flex(
+                        ui.table(top5_tonight, show_search=False),
+                        top5_detail_chart,
+                        direction="column",
+                        gap="size-200",
+                    )
+                ),
                 size="L",
             ),
             type="modal",
@@ -118,7 +126,14 @@ else:
             ui.action_button("Why these picks?"),
             ui.dialog(
                 ui.heading("Reasoning: season-to-date hits allowed per PA faced"),
-                ui.content(ui.table(worst5_pitchers_tonight, show_search=False), worst5_detail_chart),
+                ui.content(
+                    ui.flex(
+                        ui.table(worst5_pitchers_tonight, show_search=False),
+                        worst5_detail_chart,
+                        direction="column",
+                        gap="size-200",
+                    )
+                ),
                 size="L",
             ),
             type="modal",
@@ -132,11 +147,53 @@ worst5_box = ui.panel(
     title="Worst 5 Starting Pitchers Tonight",
 )
 
-changes_box = ui.panel(
-    ui.table(scratch_log.select(), show_search=False, density="compact")
-    if scratch_log.size > 0
-    else ui.text("No lineup changes detected since picks were last refreshed."),
-    title="Recent Lineup Changes (Scratch Check)",
+try:
+    _track_df = to_pandas(pick_track_record)
+except Exception:
+    _track_df = None
+
+_resolved = _track_df[_track_df["result"] != "Did not play"] if _track_df is not None and len(_track_df) else pd.DataFrame()
+
+if len(_resolved) == 0:
+    track_record_content = ui.text(
+        "Tracking started today -- picks get scored against real results the day "
+        "after they're made, so check back tomorrow to see the first results."
+    )
+else:
+    _rank1 = _resolved[_resolved["rank"] == 1]
+    _rank1_hits = int(_rank1["hit"].sum())
+    _rank1_total = len(_rank1)
+    _overall_hits = int(_resolved["hit"].sum())
+    _overall_total = len(_resolved)
+    _nights = _resolved["pick_date"].nunique()
+
+    _summary_text = (
+        f"Our #1 pick has hit in {_rank1_hits} of {_rank1_total} resolved nights "
+        f"({_rank1_hits / _rank1_total:.0%}). All top-5 picks combined: "
+        f"{_overall_hits} of {_overall_total} ({_overall_hits / _overall_total:.0%}) across "
+        f"{_nights} night(s) tracked so far. Scratched/did-not-play picks are excluded, "
+        f"not counted as misses."
+    )
+    _history_table = pick_track_record.sort_descending("pick_date")
+
+    track_record_content = ui.flex(
+        ui.text(_summary_text),
+        ui.dialog_trigger(
+            ui.action_button("Show full history"),
+            ui.dialog(
+                ui.heading("Track record -- every resolved pick"),
+                ui.content(ui.table(_history_table, show_search=False)),
+                size="L",
+            ),
+            type="modal",
+        ),
+        direction="column",
+        gap="size-100",
+    )
+
+track_record_box = ui.panel(
+    track_record_content,
+    title="Track Record",
 )
 
 # ---------- Row 2: Hindsight 20/20 ----------
@@ -195,16 +252,21 @@ hindsight_box = ui.panel(
 
 # ---------- Row 3: season analytics (rebuilt fresh here) ----------
 
-daily_ba = (
-    batting_game_logs_2026
-    .agg_by([agg.sum_(["hits_sum = hits"]), agg.sum_(["ab_sum = ab"])], by=["game_date"])
-    .update(["BA = (double)hits_sum / ab_sum"])
-    .sort("game_date")
-    .update_by(rolling_avg_tick(cols=["RollingBA = BA"], rev_ticks=7))
+ba_leaders_view = (
+    season_player_summary_2026
+    .view(["player_name", "games", "ab_sum", "BA", "PAA"])
+    .sort_descending("BA")
+    .head(15)
+    .select()
 )
 season_trend_box = ui.panel(
-    dx.line(daily_ba, x="game_date", y="RollingBA", title="2026 League Batting Average (7-day rolling)"),
-    title="Season Trend",
+    ui.flex(
+        ui.text("Season batting average leaders (min 50 AB) -- the stable, full-season picture, as opposed to Who's Hot's last-10-games form."),
+        ui.table(ba_leaders_view, show_search=False),
+        direction="column",
+        gap="size-100",
+    ),
+    title="Season BA Leaders",
 )
 
 league_avg_row = batting_game_logs_2026.agg_by(
@@ -273,7 +335,7 @@ last_updated_box = ui.panel(
 bts_dashboard = ui.dashboard(
     ui.column(
         ui.row(last_updated_box, height=1),
-        ui.row(top5_box, worst5_box, changes_box, height=3),
+        ui.row(top5_box, worst5_box, track_record_box, height=3),
         ui.row(hindsight_box, height=4),
         ui.row(season_trend_box, leaderboard_box, backfit_box, height=3),
     )
