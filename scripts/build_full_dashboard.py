@@ -286,17 +286,31 @@ hindsight_day_list = ui.flex(
     gap="size-50",
 )
 
+HINDSIGHT_FULL_DESCRIPTION = (
+    "Picking 2 of the biggest, most recognizable names in baseball a day -- "
+    "sourced straight from MLB's real published jersey sales rankings, not a "
+    "stats leaderboard -- using the REAL Beat the Streak rule (BOTH picks must "
+    "get a hit, or the streak breaks) would have produced a genuine streak over "
+    "the last 29 days -- 58 correct picks in a row, comfortably clearing the "
+    "real Beat the Streak requirement of 57 consecutive correct picks to win. "
+    "Injured/inactive stars (Aaron Judge, out since May, among "
+    "others) are automatically filtered out of the pool."
+)
+
 hindsight_box = ui.panel(
     ui.flex(
-        ui.text(
-            "Picking 2 of the biggest, most recognizable names in baseball a day -- "
-            "sourced straight from MLB's real published jersey sales rankings, not a "
-            "stats leaderboard -- using the REAL Beat the Streak rule (BOTH picks must "
-            "get a hit, or the streak breaks) would have produced a genuine streak over "
-            "the last 29 days -- 58 correct picks in a row, comfortably clearing the "
-            "real Beat the Streak requirement of 57 consecutive correct picks to win. "
-            "Injured/inactive stars (Aaron Judge, out since May, among "
-            "others) are automatically filtered out of the pool."
+        ui.flex(
+            ui.text("58 correct picks in a row, real jersey-popularity picks, real BTS rule."),
+            ui.dialog_trigger(
+                ui.action_button("What does this show?"),
+                ui.dialog(
+                    ui.heading("Hindsight 20/20"),
+                    ui.content(ui.text(HINDSIGHT_FULL_DESCRIPTION)),
+                    size="M",
+                ),
+                type="modal",
+            ),
+            direction="row", gap="size-100", align_items="center",
         ),
         ui.flex(hindsight_wall_chart, hindsight_regulars_chart, direction="row", gap="size-100"),
         ui.dialog_trigger(
@@ -463,20 +477,34 @@ backfit_day_list = ui.flex(
     gap="size-50",
 )
 
+BACKFIT_FULL_DESCRIPTION = (
+    "A single disciplined pick per day, all season: each day, before "
+    "anything happens, pick whoever has the best composite score -- the "
+    "same criteria behind tonight's Top 5 picks (trailing 10-game form, "
+    "anchored by real Baseball Savant quality-of-contact metrics: xBA, "
+    "BACON/xBACON, strikeout rate, hard-hit%, sweet-spot%) -- and see if "
+    "they get a hit. No hindsight, no 2-pick hedge -- just one real-time "
+    "algorithmic pick, replayed across the whole 2026 season. This is "
+    "Hindsight 20/20's honest counterpart: no cheating, so the streak "
+    f"breaks constantly -- the longest run so far is {_backfit_longest} "
+    "games, shown below. Hover any point on the chart for that day's "
+    "pick and PAA, or see every pick below."
+)
+
 backfit_box = ui.panel(
     ui.flex(
-        ui.text(
-            "A single disciplined pick per day, all season: each day, before "
-            "anything happens, pick whoever has the best composite score -- the "
-            "same criteria behind tonight's Top 5 picks (trailing 10-game form, "
-            "anchored by real Baseball Savant quality-of-contact metrics: xBA, "
-            "BACON/xBACON, strikeout rate, hard-hit%, sweet-spot%) -- and see if "
-            "they get a hit. No hindsight, no 2-pick hedge -- just one real-time "
-            "algorithmic pick, replayed across the whole 2026 season. This is "
-            "Hindsight 20/20's honest counterpart: no cheating, so the streak "
-            f"breaks constantly -- the longest run so far is {_backfit_longest} "
-            "games, shown below. Hover any point on the chart for that day's "
-            "pick and PAA, or see every pick below."
+        ui.flex(
+            ui.text(f"One disciplined pick a day, all season -- no hindsight. Longest run so far: {_backfit_longest} games."),
+            ui.dialog_trigger(
+                ui.action_button("What does this show?"),
+                ui.dialog(
+                    ui.heading("Backfit Streak"),
+                    ui.content(ui.text(BACKFIT_FULL_DESCRIPTION)),
+                    size="M",
+                ),
+                type="modal",
+            ),
+            direction="row", gap="size-100", align_items="center",
         ),
         backfit_streak_chart,
         ui.table(backfit_streaks_view, show_search=False, density="compact"),
