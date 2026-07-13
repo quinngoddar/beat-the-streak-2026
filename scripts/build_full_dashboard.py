@@ -40,20 +40,22 @@ import pandas as pd
 
 # ---------- Row 1: tonight's picks ----------
 
-top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent", "source"]).select()
-top5_detail_chart = dx.bar(
-    top5_tonight.select(), x="batter_name", y="composite_score",
-    title="Top 5 tonight -- composite score (trailing form + matchup + quality metrics)",
-)
+try:
+    _top5_df = to_pandas(top5_tonight.select())
+except Exception:
+    _top5_df = None
 
-_top5_df = to_pandas(top5_tonight.select())
-
-if len(_top5_df) == 0:
+if _top5_df is None or len(_top5_df) == 0:
     top5_content = ui.text(
-        "Lineups haven't been posted yet for tonight's games -- check back closer "
-        "to game time (usually a few hours before first pitch)."
+        "No games scheduled tonight (off day/All-Star break) or lineups haven't "
+        "posted yet -- check back later."
     )
 else:
+    top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent", "source"]).select()
+    top5_detail_chart = dx.bar(
+        top5_tonight.select(), x="batter_name", y="composite_score",
+        title="Top 5 tonight -- composite score (trailing form + matchup + quality metrics)",
+    )
     _team_counts = _top5_df["team"].value_counts()
     _clustered = _team_counts[_team_counts >= 2]
     if len(_clustered) > 0:
@@ -131,15 +133,22 @@ top5_box = ui.panel(
     title="Top 5 Hit Picks Tonight",
 )
 
-worst5_simple = worst5_pitchers_tonight.view(["rank", "pitcher_name", "team", "opponent"]).select()
-worst5_detail_chart = dx.bar(
-    worst5_pitchers_tonight.select(), x="pitcher_name", y="paa_allowed",
-    title="Worst 5 tonight -- season PAA allowed",
-)
+try:
+    _worst5_size = worst5_pitchers_tonight.size
+except Exception:
+    _worst5_size = 0
 
-if worst5_pitchers_tonight.size == 0:
-    worst5_content = ui.text("No probable starting pitchers posted yet for tonight -- check back later.")
+if _worst5_size == 0:
+    worst5_content = ui.text(
+        "No games scheduled tonight (off day/All-Star break) or no probable "
+        "pitchers posted yet -- check back later."
+    )
 else:
+    worst5_simple = worst5_pitchers_tonight.view(["rank", "pitcher_name", "team", "opponent"]).select()
+    worst5_detail_chart = dx.bar(
+        worst5_pitchers_tonight.select(), x="pitcher_name", y="paa_allowed",
+        title="Worst 5 tonight -- season PAA allowed",
+    )
     _worst5_df = to_pandas(worst5_pitchers_tonight.select())
 
     def _worst5_reason_line(row):

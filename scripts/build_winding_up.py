@@ -61,10 +61,17 @@ def main():
             "hr_rate": best["hr_rate"], "why_text": why_text,
         })
 
-    result = pd.DataFrame(rows).reset_index(drop=True)
-    result["rank"] = result.index + 1
     cols = ["rank", "team", "opponent", "park_name", "wind_speed_mph", "wind_from",
             "out_component_mph", "best_hr_batter", "hr", "ab", "hr_rate", "why_text"]
+
+    if len(rows) == 0:
+        print("No blowing-out park had a joinable lineup+HR-rate match tonight "
+              "(likely lineups/probables not posted yet) -- writing empty Winding Up.", file=sys.stderr)
+        pd.DataFrame(columns=cols).to_csv("data/winding_up.csv", index=False)
+        return
+
+    result = pd.DataFrame(rows).reset_index(drop=True)
+    result["rank"] = result.index + 1
     result = result[cols]
 
     print(result.to_string(index=False))

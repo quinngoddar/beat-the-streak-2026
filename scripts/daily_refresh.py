@@ -13,13 +13,14 @@ import pandas as pd
 
 VENV_PY = sys.executable
 
-# top5_tonight/worst5_pitchers_tonight are referenced directly (not through a
-# try/except) elsewhere in the dashboard build, so always attempt to load
-# them even at 0 rows -- in practice the predicted-lineup fallback means they
-# almost never actually come back empty. Tables that legitimately are empty
-# on a routine basis (no lineup changes today, no scored picks yet) are safe
-# to skip since the dashboard already handles those being unbound.
-ALWAYS_LOAD = {"top5_tonight", "worst5_pitchers_tonight"}
+# Originally assumed top5_tonight/worst5_pitchers_tonight would "almost
+# never" come back empty (predicted-lineup fallback covers most gaps), so
+# they were exempted from the empty-table skip below -- turns out a true
+# league-wide off day (All-Star break, etc.) produces zero games at all,
+# hitting the exact 0-row hang this skip logic exists to avoid. No table
+# is exempt now; build_full_dashboard.py handles all of these being
+# missing/unbound gracefully.
+ALWAYS_LOAD = set()
 
 PIPELINE_STEPS = [
     "fetch_2026_batting_logs.py",
