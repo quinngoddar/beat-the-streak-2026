@@ -36,7 +36,7 @@ DH_SCRIPT = """
 from deephaven import agg, ui
 from deephaven.updateby import rolling_avg_tick
 import deephaven.plot.express as dx
-from deephaven.pandas import to_pandas
+from deephaven.pandas import to_pandas, to_table
 import pandas as pd
 
 NO_GAMES_TODAY = __NO_GAMES_TODAY__
@@ -370,6 +370,11 @@ _backfit_df = to_pandas(backfit_view).sort_values("game_date").reset_index(drop=
 _backfit_longest = int(_backfit_df["streak_after_pick"].max())
 _backfit_peak = _backfit_df[_backfit_df["streak_after_pick"] == _backfit_longest].iloc[-1]
 
+BACKFIT_BG = "#1e1e24"
+BACKFIT_GRID = "rgba(255, 255, 255, 0.08)"
+BACKFIT_BLUE = "#3987e5"
+_backfit_y_max = _backfit_longest * 1.35  # headroom so the peak annotation never collides with the title
+
 def _style_backfit_chart(figure):
     # Single-hue sequential fill (trend over time, one series) instead of the
     # old red/green dot-per-pick scatter -- a running streak-length area reads
@@ -378,8 +383,12 @@ def _style_backfit_chart(figure):
     # numbers are still exposed via the hover tooltip and the "Show every
     # pick" list below, so nothing is hidden by the smoothing.
     figure.update_traces(
-        line=dict(shape="spline", smoothing=0.4, width=2, color="#3987e5"),
-        fillcolor="rgba(57, 135, 229, 0.35)",
+        line=dict(shape="spline", smoothing=0.4, width=2.75, color=BACKFIT_BLUE),
+        fill="tozeroy",
+        fillgradient=dict(
+            type="vertical",
+            colorscale=[[0, "rgba(57, 135, 229, 0)"], [1, "rgba(57, 135, 229, 0.45)"]],
+        ),
         customdata=_backfit_df[["player_name", "trailing_paa", "composite_score", "Result"]].to_numpy(),
         hovertemplate=(
             "<b>%{x|%b %-d, %Y}</b><br>"
@@ -394,11 +403,30 @@ def _style_backfit_chart(figure):
     figure.add_annotation(
         x=_backfit_peak["game_date"], y=_backfit_longest,
         text=f"Longest run: {_backfit_longest} games ({_backfit_peak['player_name']})",
-        showarrow=True, arrowhead=2, ax=0, ay=-40,
-        font=dict(color="white"), bgcolor="rgba(0,0,0,0.75)",
-        bordercolor="#3987e5", borderwidth=1,
+        showarrow=True, arrowhead=2, arrowcolor=BACKFIT_BLUE, arrowwidth=1.5,
+        ax=0, ay=-45, yanchor="bottom",
+        font=dict(color="white", size=13), bgcolor="rgba(20, 20, 26, 0.92)",
+        bordercolor=BACKFIT_BLUE, borderwidth=1, borderpad=8,
     )
-    figure.update_layout(yaxis_title="Consecutive correct picks", xaxis_title="Game date")
+    figure.update_layout(
+        height=460,
+        plot_bgcolor=BACKFIT_BG,
+        paper_bgcolor=BACKFIT_BG,
+        font=dict(color="#e6e6e6", size=13),
+        title=dict(font=dict(size=16)),
+        margin=dict(l=80, r=40, t=70, b=60),
+        xaxis=dict(
+            title=dict(text="Game Date", font=dict(size=15)),
+            tickfont=dict(size=13),
+            gridcolor=BACKFIT_GRID, zerolinecolor=BACKFIT_GRID, showgrid=True,
+        ),
+        yaxis=dict(
+            title=dict(text="Consecutive Correct Picks", font=dict(size=15)),
+            tickfont=dict(size=13),
+            gridcolor=BACKFIT_GRID, zerolinecolor=BACKFIT_GRID,
+            automargin=True, showgrid=True, range=[0, _backfit_y_max],
+        ),
+    )
     return figure
 
 backfit_streak_chart = dx.area(
@@ -406,12 +434,16 @@ backfit_streak_chart = dx.area(
     title="Backfit streak length over the season -- composite score (trailing form + Baseball Savant metrics)",
     unsafe_update_figure=_style_backfit_chart,
 )
-backfit_streaks_view = backfit_top_streaks.select()
+
+_backfit_streaks_df = to_pandas(backfit_top_streaks.select())
+_backfit_streaks_df["start_date"] = pd.to_datetime(_backfit_streaks_df["start_date"]).dt.strftime("%Y-%m-%d")
+_backfit_streaks_df["end_date"] = pd.to_datetime(_backfit_streaks_df["end_date"]).dt.strftime("%Y-%m-%d")
+backfit_streaks_view = to_table(_backfit_streaks_df)
 
 _backfit_df["_date_label"] = _backfit_df["game_date"].dt.strftime("%b %-d")
 
 def _backfit_pick_line(row):
-    mark = "✓" if row["gwh"] == 1 else "✗"
+    mark = "✅" if row["gwh"] == 1 else "❌"
     return (
         f"{row['_date_label']}:  {row['player_name']} {mark}   "
         f"(PAA that day: {row['trailing_paa']:.3f}, composite score: {row['composite_score']:.3f})"
@@ -513,7 +545,7 @@ bts_dashboard = ui.dashboard(
         ui.row(last_updated_box, height=1),
         ui.row(top5_box, worst5_box, track_record_box, height=5),
         ui.row(hindsight_box, height=4),
-        ui.row(season_trend_box, leaderboard_box, backfit_box, height=5),
+        ui.row(season_trend_box, leaderboard_box, backfit_box, height=7),
         ui.row(winding_up_box, height=4),
     )
 )
