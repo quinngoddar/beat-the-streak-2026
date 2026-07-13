@@ -1,8 +1,19 @@
 # Beat the Streak 2026
 
-An analytics project exploring how MLB's [Beat the Streak](https://www.mlb.com/apps/beat-the-streak) contest has gone in the 2026 season, built on [Deephaven](https://deephaven.io/).
+A live analytics dashboard for MLB's [Beat the Streak](https://www.mlb.com/apps/beat-the-streak) contest, built on [Deephaven](https://deephaven.io/), covering the 2026 season.
 
-Includes a "backfit" model — one that's fit to known 2026 results to see what streak it *would have* picked in hindsight. This is explicitly a fun retroactive exercise, not a real forward-looking prediction: fitting history is not the same as predicting the future.
+## What's on the dashboard
+
+- **Top 5 Hit Picks Tonight** — best hitters in tonight's confirmed (or predicted, clearly tagged) lineups, ranked by a composite score blending trailing 10-game form with Baseball Savant matchup and quality-of-contact metrics (xBA, BACON/xBACON, strikeout rate, hard-hit%, day/night and platoon splits). Each pick comes with a plain-language "why" explanation and a flag for correlated risk (multiple picks facing the same pitcher).
+- **Worst 5 Pitchers Tonight** — tonight's probable starters allowing the highest opponent PAA, with a pitch-mix profile note for each.
+- **Track Record** — every past pick scored against what actually happened, so the model's real accuracy is visible, wins and losses alike.
+- **Hindsight 20/20** — a real-world exercise: over the last 26 days, which pair of the most jersey-popular players (both needing a hit, the actual Beat the Streak rule) would have kept a streak alive every single day.
+- **Season BA Leaders** — full-season batting average, the stable long-run picture.
+- **Who's Hot** — leaderboard of hitters most above their own season average over their last 10 games.
+- **Backfit Streak** — a simulated season-long streak from a simple daily-pick strategy fit to known 2026 results. Explicitly a retroactive "what would have worked" exercise, not a forward prediction.
+- **Winding Up** — tonight's top 3 ballparks with wind blowing out, paired with the best home-run hitter in that specific matchup.
+
+On a true league-wide off day (All-Star break, etc.), the lineup-dependent sections (Top 5, Worst 5, Winding Up) show a clear "NO GAMES TODAY" message instead of stale or empty data.
 
 ## Background
 
@@ -12,7 +23,7 @@ This project follows Deephaven's own 2022 "Beat the Streak" blog series:
 - [Analyzing MLB hits 101](https://deephaven.io/blog/2022/07/02/bts-basic-analysis/)
 - [MLB, Real-time Data, and At-Bats](https://deephaven.io/blog/2022/10/07/bts-prototype/)
 
-And borrows its backtesting approach from [ryan112358/beat-the-streak](https://github.com/ryan112358/beat-the-streak).
+And borrows its backtesting approach from [ryan112358/beat-the-streak](https://github.com/ryan112358/beat-the-streak). Batter/pitcher data comes from [pybaseball](https://github.com/jldbc/pybaseball) (Statcast/Baseball Savant) and the MLB Stats API; jersey-popularity data is a manually curated top-20 list; ballpark wind conditions come from [covers.com](https://www.covers.com/sport/mlb/weather).
 
 ## Setup
 
@@ -22,3 +33,18 @@ python3.11 -m venv .venv
 ```
 
 Requires a running Deephaven Community Core server (see [deephaven.io](https://deephaven.io/) for Docker instructions).
+
+## Running it
+
+```
+./.venv/bin/python3 scripts/daily_refresh.py
+```
+
+This re-pulls every data source, rebuilds every section, and rebuilds the `bts_dashboard` panel in Deephaven, in dependency order. Refresh is currently manual, run it whenever you want the dashboard to reflect the latest games and lineups. Close and reopen the `bts_dashboard` tab in the Deephaven IDE afterward to see the update.
+
+To just re-check tonight's lineups for late scratches without a full refresh (useful closer to game time):
+
+```
+./.venv/bin/python3 scripts/refresh_and_check_scratches.py
+./.venv/bin/python3 scripts/log_daily_picks.py
+```
