@@ -313,25 +313,20 @@ hindsight_box = ui.panel(
 
 # ---------- Row 3: season analytics (rebuilt fresh here) ----------
 
-_qual_row = to_pandas(season_player_summary_2026.head(1).select())
-_qualifying_pa = float(_qual_row["QualifyingPA"][0])
-_median_team_games = int(_qual_row["MedianTeamGames"][0])
-
 ba_leaders_view = (
-    season_player_summary_2026
-    .view(["player_name", "games", "ab_sum", "pa_sum", "BA", "PAA"])
-    .sort_descending("BA")
+    official_ba_leaders_2026
+    .view(["rank", "player_name", "team", "BA", "PAA", "games"])
+    .sort("rank")
     .head(15)
     .select()
 )
 season_trend_box = ui.panel(
     ui.flex(
         ui.text(
-            "Season batting average leaders -- qualified for MLB's real batting-title "
-            f"standard: an average of 3.1 plate appearances per team game scheduled. "
-            f"Teams have played a median of {_median_team_games} games so far, so that "
-            f"works out to {_qualifying_pa:.0f}+ PA this season to date. This is the "
-            "stable, full-season picture, as opposed to Who's Hot's last-10-games form."
+            "Season batting average leaders, straight from MLB's own official "
+            "leaderboard (same source ESPN/MLB.com use, so rank and BA always match "
+            "the real thing) -- with our own PAA metric attached on top. The stable, "
+            "full-season picture, as opposed to Who's Hot's last-10-games form."
         ),
         ui.table(ba_leaders_view, show_search=False),
         direction="column",

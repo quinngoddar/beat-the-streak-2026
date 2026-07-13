@@ -24,6 +24,7 @@ ALWAYS_LOAD = set()
 
 PIPELINE_STEPS = [
     "fetch_2026_batting_logs.py",
+    "fetch_official_ba_leaders.py",
     "fetch_pitcher_season_stats.py",
     "fetch_hr_rate_stats.py",
     "fetch_game_daynight.py",
@@ -44,6 +45,7 @@ PIPELINE_STEPS = [
 
 LOAD_STEPS = [
     ("data/batting_game_logs_2026.csv", "batting_game_logs_2026"),
+    ("data/official_ba_leaders_2026.csv", "official_ba_leaders_2026"),
     ("data/backfit_daily_picks_2026.csv", "backfit_daily_picks_2026"),
     ("data/backfit_top_streaks.csv", "backfit_top_streaks"),
     ("data/current_leaderboard_2026.csv", "current_leaderboard_2026"),
