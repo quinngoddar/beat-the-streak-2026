@@ -233,7 +233,10 @@ else:
         f"{_nights} night(s) tracked so far. Scratched/did-not-play picks are excluded, "
         f"not counted as misses."
     )
-    _history_table = pick_track_record.sort_descending("pick_date")
+    _history_df = _track_df.copy()
+    _history_df["pick_date"] = pd.to_datetime(_history_df["pick_date"]).dt.strftime("%Y-%m-%d")
+    _history_df = _history_df.sort_values("pick_date", ascending=False)
+    _history_table = to_table(_history_df)
 
     track_record_content = ui.flex(
         ui.text(_summary_text),
