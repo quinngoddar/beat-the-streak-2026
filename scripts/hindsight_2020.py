@@ -3,7 +3,12 @@
 day -- sourced from MLB's real published jersey sales rankings, not a
 stats leaderboard -- using the REAL Beat the Streak rule (BOTH picks must
 get a hit, or the streak breaks) could have produced a real streak over the
-last 26 days.
+last 29 days.
+
+Beat the Streak actually requires 57 CONSECUTIVE CORRECT PICKS to win -- that's
+individual picks, not days. At 2 picks/day (both must hit), 28 days only
+reaches 56 picks -- one short -- so 29 days (58 picks) is the smallest whole
+number of days that clears the real 57-pick bar.
 
 The pool (fetch_jersey_popularity.py) already filters out pitchers and
 injured/inactive players (e.g. Aaron Judge, hurt since May), so only
@@ -20,7 +25,7 @@ import pandas as pd
 
 BATTING_CSV = "data/batting_game_logs_2026.csv"
 POOL_CSV = "data/jersey_popularity_pool.csv"
-LOOKBACK_DAYS = 26
+LOOKBACK_DAYS = 29
 
 
 def load_pool() -> pd.DataFrame:
@@ -98,7 +103,7 @@ def main():
     print(f"\nWrote {len(picks)} rows to data/hindsight_2020_26d.csv")
 
     # Long format for the "wall of checkmarks" calendar chart: one row per
-    # (day, pick slot) so it can be plotted as a 2-row x 26-day grid.
+    # (day, pick slot) so it can be plotted as a 2-row x 29-day grid.
     wall_rows = []
     for _, row in picks.iterrows():
         wall_rows.append({"game_date": row["game_date"], "pick_slot": "Pick 1",
@@ -110,7 +115,7 @@ def main():
     wall.to_csv("data/hindsight_wall_2026.csv", index=False)
     print(f"Wrote {len(wall)} rows to data/hindsight_wall_2026.csv")
 
-    # "Meet your regulars": how many of the 26 days each player got picked.
+    # "Meet your regulars": how many of the 29 days each player got picked.
     all_picks = pd.concat([
         picks[["pick_1"]].rename(columns={"pick_1": "player_name"}),
         picks[["pick_2"]].rename(columns={"pick_2": "player_name"}),

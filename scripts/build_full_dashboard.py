@@ -5,7 +5,7 @@ every section built so far into one cohesive, interactive app:
   Row 0: Last updated timestamp
   Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Track Record
          (each ranked list; click "Why these picks?" for a full-size detail modal)
-  Row 2: "Hindsight 20/20" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 26 days
+  Row 2: "Hindsight 20/20" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 29 days (58 picks, clears the real 57-pick bar)
   Row 3: Season BA Leaders | Who's Hot (vs. league average) | Backfit streak simulation
   Row 4: "Winding Up" -- tonight's top 3 blowing-out parks + best HR matchup in each
 
@@ -260,13 +260,13 @@ track_record_box = ui.panel(
 hindsight_wall_chart = dx.scatter(
     hindsight_wall_2026.select(), x="game_date", y="pick_slot", color="result",
     color_discrete_map={"Hit": "#2ca02c", "Miss": "#d62728"},
-    title="Wall of checkmarks -- every pick, every day (last 26 days)",
+    title="Wall of checkmarks -- every pick, every day (last 29 days)",
 )
 
 hindsight_regulars_chart = dx.bar(
     hindsight_regulars_2026.sort_descending("days_picked").select(),
     x="player_name", y="days_picked",
-    title="Meet your regulars -- how many of the 26 days each popular player carried",
+    title="Meet your regulars -- how many of the 29 days each popular player carried",
 )
 
 _hindsight_df = to_pandas(hindsight_2020_26d.sort("game_date").select())
@@ -290,14 +290,16 @@ hindsight_box = ui.panel(
             "sourced straight from MLB's real published jersey sales rankings, not a "
             "stats leaderboard -- using the REAL Beat the Streak rule (BOTH picks must "
             "get a hit, or the streak breaks) would have produced a genuine streak over "
-            "the last 26 days. Injured/inactive stars (Aaron Judge, out since May, among "
+            "the last 29 days -- 58 correct picks in a row, comfortably clearing the "
+            "real Beat the Streak requirement of 57 consecutive correct picks to win. "
+            "Injured/inactive stars (Aaron Judge, out since May, among "
             "others) are automatically filtered out of the pool."
         ),
         ui.flex(hindsight_wall_chart, hindsight_regulars_chart, direction="row", gap="size-100"),
         ui.dialog_trigger(
             ui.action_button("Show day-by-day picks"),
             ui.dialog(
-                ui.heading("26 days, 2 popular picks each, both got a hit every time"),
+                ui.heading("29 days, 58 correct picks, clearing BTS's 57-pick bar to win"),
                 ui.content(hindsight_day_list),
                 size="L",
             ),
@@ -363,13 +365,30 @@ leaderboard_box = ui.panel(
     title="Who's Hot",
 )
 
-backfit_view = backfit_daily_picks_2026.update(
-    ["Result = gwh == 1 ? `Hit` : `Miss`", "Row = `Daily Pick`"]
-).select()
-backfit_wall_chart = dx.scatter(
-    backfit_view, x="game_date", y="Row", color="Result",
-    color_discrete_map={"Hit": "#2ca02c", "Miss": "#d62728"},
-    title="Every disciplined pick, all season -- green means it hit",
+backfit_view = backfit_daily_picks_2026.select()
+_backfit_df = to_pandas(backfit_view)
+_backfit_longest = int(_backfit_df["streak_after_pick"].max())
+_backfit_peak = _backfit_df[_backfit_df["streak_after_pick"] == _backfit_longest].iloc[-1]
+
+def _style_backfit_chart(figure):
+    # Single-hue sequential fill (trend over time, one series) instead of the
+    # old red/green dot-per-pick scatter -- a running streak-length area reads
+    # at a glance instead of forcing the eye to count individual dots.
+    figure.update_traces(line_color="#3987e5", fillcolor="rgba(57, 135, 229, 0.35)")
+    figure.add_annotation(
+        x=_backfit_peak["game_date"], y=_backfit_longest,
+        text=f"Longest run: {_backfit_longest} games ({_backfit_peak['player_name']})",
+        showarrow=True, arrowhead=2, ax=0, ay=-40,
+        font=dict(color="white"), bgcolor="rgba(0,0,0,0.75)",
+        bordercolor="#3987e5", borderwidth=1,
+    )
+    figure.update_layout(yaxis_title="Consecutive correct picks", xaxis_title="Game date")
+    return figure
+
+backfit_streak_chart = dx.area(
+    backfit_view, x="game_date", y="streak_after_pick",
+    title="Backfit streak length over the season -- composite score (trailing form + Baseball Savant metrics)",
+    unsafe_update_figure=_style_backfit_chart,
 )
 backfit_streaks_view = backfit_top_streaks.select()
 
@@ -377,14 +396,17 @@ backfit_box = ui.panel(
     ui.flex(
         ui.text(
             "A single disciplined pick per day, all season: each day, before "
-            "anything happens, pick whoever has the best trailing 10-game form "
-            "and see if they get a hit. No hindsight, no 2-pick hedge -- just one "
-            "real-time algorithmic pick, replayed across the whole 2026 season. "
-            "This is Hindsight 20/20's honest counterpart: no cheating, so the "
-            "streak breaks constantly -- the longest run so far is 13 games, "
-            "listed below."
+            "anything happens, pick whoever has the best composite score -- the "
+            "same criteria behind tonight's Top 5 picks (trailing 10-game form, "
+            "anchored by real Baseball Savant quality-of-contact metrics: xBA, "
+            "BACON/xBACON, strikeout rate, hard-hit%, sweet-spot%) -- and see if "
+            "they get a hit. No hindsight, no 2-pick hedge -- just one real-time "
+            "algorithmic pick, replayed across the whole 2026 season. This is "
+            "Hindsight 20/20's honest counterpart: no cheating, so the streak "
+            f"breaks constantly -- the longest run so far is {_backfit_longest} "
+            "games, shown below."
         ),
-        backfit_wall_chart,
+        backfit_streak_chart,
         ui.table(backfit_streaks_view, show_search=False, density="compact"),
         direction="column",
         gap="size-100",
