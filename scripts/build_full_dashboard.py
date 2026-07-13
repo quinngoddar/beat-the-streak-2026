@@ -365,16 +365,32 @@ leaderboard_box = ui.panel(
     title="Who's Hot",
 )
 
-backfit_view = backfit_daily_picks_2026.select()
-_backfit_df = to_pandas(backfit_view)
+backfit_view = backfit_daily_picks_2026.update(["Result = gwh == 1 ? `Hit` : `Miss`"]).select()
+_backfit_df = to_pandas(backfit_view).sort_values("game_date").reset_index(drop=True)
 _backfit_longest = int(_backfit_df["streak_after_pick"].max())
 _backfit_peak = _backfit_df[_backfit_df["streak_after_pick"] == _backfit_longest].iloc[-1]
 
 def _style_backfit_chart(figure):
     # Single-hue sequential fill (trend over time, one series) instead of the
     # old red/green dot-per-pick scatter -- a running streak-length area reads
-    # at a glance instead of forcing the eye to count individual dots.
-    figure.update_traces(line_color="#3987e5", fillcolor="rgba(57, 135, 229, 0.35)")
+    # at a glance instead of forcing the eye to count individual dots. Spline
+    # smoothing rounds off the sharp up/down peaks; the exact day-by-day
+    # numbers are still exposed via the hover tooltip and the "Show every
+    # pick" list below, so nothing is hidden by the smoothing.
+    figure.update_traces(
+        line=dict(shape="spline", smoothing=0.4, width=2, color="#3987e5"),
+        fillcolor="rgba(57, 135, 229, 0.35)",
+        customdata=_backfit_df[["player_name", "trailing_paa", "composite_score", "Result"]].to_numpy(),
+        hovertemplate=(
+            "<b>%{x|%b %-d, %Y}</b><br>"
+            "Pick: %{customdata[0]}<br>"
+            "PAA that day: %{customdata[1]:.3f}<br>"
+            "Composite score: %{customdata[2]:.3f}<br>"
+            "Result: %{customdata[3]}<br>"
+            "Streak after pick: %{y}"
+            "<extra></extra>"
+        ),
+    )
     figure.add_annotation(
         x=_backfit_peak["game_date"], y=_backfit_longest,
         text=f"Longest run: {_backfit_longest} games ({_backfit_peak['player_name']})",
@@ -392,6 +408,21 @@ backfit_streak_chart = dx.area(
 )
 backfit_streaks_view = backfit_top_streaks.select()
 
+_backfit_df["_date_label"] = _backfit_df["game_date"].dt.strftime("%b %-d")
+
+def _backfit_pick_line(row):
+    mark = "✓" if row["gwh"] == 1 else "✗"
+    return (
+        f"{row['_date_label']}:  {row['player_name']} {mark}   "
+        f"(PAA that day: {row['trailing_paa']:.3f}, composite score: {row['composite_score']:.3f})"
+    )
+
+backfit_day_list = ui.flex(
+    *[ui.text(_backfit_pick_line(row)) for _, row in _backfit_df.iterrows()],
+    direction="column",
+    gap="size-50",
+)
+
 backfit_box = ui.panel(
     ui.flex(
         ui.text(
@@ -404,10 +435,20 @@ backfit_box = ui.panel(
             "algorithmic pick, replayed across the whole 2026 season. This is "
             "Hindsight 20/20's honest counterpart: no cheating, so the streak "
             f"breaks constantly -- the longest run so far is {_backfit_longest} "
-            "games, shown below."
+            "games, shown below. Hover any point on the chart for that day's "
+            "pick and PAA, or see every pick below."
         ),
         backfit_streak_chart,
         ui.table(backfit_streaks_view, show_search=False, density="compact"),
+        ui.dialog_trigger(
+            ui.action_button("Show every pick"),
+            ui.dialog(
+                ui.heading("Every daily pick, all season -- player, PAA, and composite score"),
+                ui.content(backfit_day_list),
+                size="L",
+            ),
+            type="modal",
+        ),
         direction="column",
         gap="size-100",
     ),
