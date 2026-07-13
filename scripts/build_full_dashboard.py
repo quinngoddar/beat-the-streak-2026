@@ -337,13 +337,27 @@ ba_leaders_view = (
     .head(15)
     .select()
 )
+BA_LEADERS_FULL_DESCRIPTION = (
+    "Season batting average leaders, straight from MLB's own official "
+    "leaderboard (same source ESPN/MLB.com use, so rank and BA always match "
+    "the real thing) -- with our own PAA metric attached on top. The stable, "
+    "full-season picture, as opposed to Who's Hot's last-10-games form."
+)
+
 season_trend_box = ui.panel(
     ui.flex(
-        ui.text(
-            "Season batting average leaders, straight from MLB's own official "
-            "leaderboard (same source ESPN/MLB.com use, so rank and BA always match "
-            "the real thing) -- with our own PAA metric attached on top. The stable, "
-            "full-season picture, as opposed to Who's Hot's last-10-games form."
+        ui.flex(
+            ui.text("MLB's real official batting-average leaders, with our own PAA attached."),
+            ui.dialog_trigger(
+                ui.action_button("What does this show?"),
+                ui.dialog(
+                    ui.heading("Season BA Leaders"),
+                    ui.content(ui.text(BA_LEADERS_FULL_DESCRIPTION)),
+                    size="M",
+                ),
+                type="modal",
+            ),
+            direction="row", gap="size-100", align_items="center",
         ),
         ui.table(ba_leaders_view, show_search=False),
         direction="column",
@@ -368,13 +382,27 @@ def _add_league_avg_line(figure):
     )
     return figure
 
+WHOS_HOT_FULL_DESCRIPTION = (
+    f"MLB league-average PAA is {league_avg_paa:.3f} (red dashed line). "
+    "Everyone on this leaderboard is running well above that -- the gap "
+    "between the bars and the line is how much hotter these guys are than "
+    "a typical hitter right now."
+)
+
 leaderboard_box = ui.panel(
     ui.flex(
-        ui.text(
-            f"MLB league-average PAA is {league_avg_paa:.3f} (red dashed line). "
-            "Everyone on this leaderboard is running well above that -- the gap "
-            "between the bars and the line is how much hotter these guys are than "
-            "a typical hitter right now."
+        ui.flex(
+            ui.text(f"Hitters running hottest over their last 10 games, vs. the {league_avg_paa:.3f} MLB average."),
+            ui.dialog_trigger(
+                ui.action_button("What does this show?"),
+                ui.dialog(
+                    ui.heading("Who's Hot"),
+                    ui.content(ui.text(WHOS_HOT_FULL_DESCRIPTION)),
+                    size="M",
+                ),
+                type="modal",
+            ),
+            direction="row", gap="size-100", align_items="center",
         ),
         dx.bar(
             leaderboard_view2, x="player_name", y="trailing_paa",
