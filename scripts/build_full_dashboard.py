@@ -29,6 +29,7 @@ jersey_popularity_pool, pick_track_record, hr_rate_stats_2026, winding_up,
 last_updated). Run daily_refresh.py instead of this script directly to
 guarantee all of those are fresh.
 """
+import pandas as pd
 from pydeephaven import Session
 
 DH_SCRIPT = """
@@ -38,6 +39,8 @@ import deephaven.plot.express as dx
 from deephaven.pandas import to_pandas
 import pandas as pd
 
+NO_GAMES_TODAY = __NO_GAMES_TODAY__
+
 # ---------- Row 1: tonight's picks ----------
 
 try:
@@ -45,10 +48,15 @@ try:
 except Exception:
     _top5_df = None
 
-if _top5_df is None or len(_top5_df) == 0:
+if NO_GAMES_TODAY:
+    top5_content = ui.flex(
+        ui.heading("NO GAMES TODAY"),
+        ui.text("MLB has no games scheduled today (All-Star break/off day) -- picks will resume with the next slate."),
+        direction="column", gap="size-100",
+    )
+elif _top5_df is None or len(_top5_df) == 0:
     top5_content = ui.text(
-        "No games scheduled tonight (off day/All-Star break) or lineups haven't "
-        "posted yet -- check back later."
+        "Lineups haven't posted yet for tonight's games -- check back later."
     )
 else:
     top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent", "source"]).select()
@@ -138,10 +146,15 @@ try:
 except Exception:
     _worst5_size = 0
 
-if _worst5_size == 0:
+if NO_GAMES_TODAY:
+    worst5_content = ui.flex(
+        ui.heading("NO GAMES TODAY"),
+        ui.text("MLB has no games scheduled today (All-Star break/off day) -- picks will resume with the next slate."),
+        direction="column", gap="size-100",
+    )
+elif _worst5_size == 0:
     worst5_content = ui.text(
-        "No games scheduled tonight (off day/All-Star break) or no probable "
-        "pitchers posted yet -- check back later."
+        "No probable pitchers posted yet for tonight's games -- check back later."
     )
 else:
     worst5_simple = worst5_pitchers_tonight.view(["rank", "pitcher_name", "team", "opponent"]).select()
@@ -386,7 +399,13 @@ try:
 except Exception:
     _winding_df = pd.DataFrame()
 
-if len(_winding_df) == 0:
+if NO_GAMES_TODAY:
+    winding_up_content = ui.flex(
+        ui.heading("NO GAMES TODAY"),
+        ui.text("MLB has no games scheduled today (All-Star break/off day) -- no ballparks to check wind for."),
+        direction="column", gap="size-100",
+    )
+elif len(_winding_df) == 0:
     winding_up_content = ui.text(
         "No parks with wind blowing out tonight -- or lineups aren't posted yet "
         "to identify the best power-hitting matchup. Check back later."
@@ -439,13 +458,16 @@ bts_dashboard = ui.dashboard(
 
 
 def main():
+    no_games_today = len(pd.read_csv("data/todays_probable_pitchers.csv")) == 0
+    script = DH_SCRIPT.replace("__NO_GAMES_TODAY__", str(no_games_today))
+
     session = Session(
         host="localhost",
         port=10000,
         auth_type="io.deephaven.authentication.psk.PskAuthenticationHandler",
         auth_token="deephaven123",
     )
-    session.run_script(DH_SCRIPT)
+    session.run_script(script)
     print("Created bts_dashboard in Deephaven.")
     session.close()
 
