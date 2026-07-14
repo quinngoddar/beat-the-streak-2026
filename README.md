@@ -7,11 +7,13 @@ A live analytics dashboard for MLB's [Beat the Streak](https://www.mlb.com/apps/
 - **Top 5 Hit Picks Tonight** — best hitters in tonight's confirmed (or predicted, clearly tagged) lineups, ranked by a composite score blending trailing 10-game form with Baseball Savant matchup and quality-of-contact metrics (xBA, BACON/xBACON, strikeout rate, hard-hit%, day/night and platoon splits). Each pick comes with a plain-language "why" explanation and a flag for correlated risk (multiple picks facing the same pitcher).
 - **Worst 5 Pitchers Tonight** — tonight's probable starters allowing the highest opponent PAA, with a pitch-mix profile note for each.
 - **Track Record** — every past pick scored against what actually happened, so the model's real accuracy is visible, wins and losses alike.
-- **Hindsight 20/20** — a real-world exercise: over the last 26 days, which pair of the most jersey-popular players (both needing a hit, the actual Beat the Streak rule) would have kept a streak alive every single day.
-- **Season BA Leaders** — full-season batting average, the stable long-run picture.
+- **Hindsight 20/20** — a real-world exercise: over the last 29 days, which pair of the most jersey-popular players (both needing a hit, the actual Beat the Streak rule) would have kept a streak alive every single day — 58 correct picks in a row, clearing the real Beat the Streak requirement of 57 consecutive correct picks to win.
+- **Season BA Leaders** — pulled straight from MLB's own official leaderboard (same source ESPN/MLB.com use, so rank and BA always match the real thing), with our own PAA metric attached on top.
 - **Who's Hot** — leaderboard of hitters most above their own season average over their last 10 games.
-- **Backfit Streak** — a simulated season-long streak from a simple daily-pick strategy fit to known 2026 results. Explicitly a retroactive "what would have worked" exercise, not a forward prediction.
+- **Backfit Streak** — a simulated season-long streak using the same composite-score criteria as the live Top 5 picks (trailing 10-game form + Baseball Savant quality-of-contact metrics), replayed day by day with no lookahead. Explicitly a retroactive "what would have worked" exercise, not a forward prediction.
 - **Winding Up** — tonight's top 3 ballparks with wind blowing out, paired with the best home-run hitter in that specific matchup.
+
+Every section with a long explanation collapses it behind a "What does this show?" button, so the dashboard reads clean at a glance with detail one click away.
 
 On a true league-wide off day (All-Star break, etc.), the lineup-dependent sections (Top 5, Worst 5, Winding Up) show a clear "NO GAMES TODAY" message instead of stale or empty data.
 
