@@ -286,15 +286,10 @@ hindsight_day_list = ui.flex(
     gap="size-50",
 )
 
-HINDSIGHT_FULL_DESCRIPTION = (
-    "Picking 2 of the biggest, most recognizable names in baseball a day -- "
-    "sourced straight from MLB's real published jersey sales rankings, not a "
-    "stats leaderboard -- using the REAL Beat the Streak rule (BOTH picks must "
-    "get a hit, or the streak breaks) would have produced a genuine streak over "
-    "the last 29 days -- 58 correct picks in a row, comfortably clearing the "
-    "real Beat the Streak requirement of 57 consecutive correct picks to win. "
-    "Injured/inactive stars (Aaron Judge, out since May, among "
-    "others) are automatically filtered out of the pool."
+HINDSIGHT_FULL_DESCRIPTION_P1 = "BTS is supposed to be difficult... even for the best data analysts in the world."
+HINDSIGHT_FULL_DESCRIPTION_P2 = (
+    "Here's how you could've “beat the streak” in the last 29 days using only "
+    "the MLB's most popular players according to official jersey sales and zero stats."
 )
 
 hindsight_box = ui.panel(
@@ -305,7 +300,13 @@ hindsight_box = ui.panel(
                 ui.action_button("What does this show?"),
                 ui.dialog(
                     ui.heading("Hindsight 20/20"),
-                    ui.content(ui.text(HINDSIGHT_FULL_DESCRIPTION)),
+                    ui.content(
+                        ui.flex(
+                            ui.text(HINDSIGHT_FULL_DESCRIPTION_P1),
+                            ui.text(HINDSIGHT_FULL_DESCRIPTION_P2),
+                            direction="column", gap="size-150",
+                        )
+                    ),
                     size="M",
                 ),
                 type="modal",
