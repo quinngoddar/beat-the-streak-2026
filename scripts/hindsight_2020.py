@@ -90,6 +90,16 @@ def main():
         running.append(streak)
     picks["running_streak"] = running
 
+    # Consecutive CORRECT PICKS so far (the real BTS unit -- 2 picks/day,
+    # not 1/day), resetting to 0 on any miss. This is what the "29 Day
+    # Progression" chart plots -- a running_streak of "29 days" doesn't
+    # convey much, but "58 correct picks and climbing" does.
+    pick_streak, pick_running = 0, []
+    for hit in picks["both_hit"]:
+        pick_streak = pick_streak + 2 if hit else 0
+        pick_running.append(pick_streak)
+    picks["correct_picks_streak"] = pick_running
+
     total_days = len(picks)
     success_days = picks["both_hit"].sum()
     print(f"\nSimulated {total_days} days from {picks.game_date.min().date()} to {picks.game_date.max().date()}")
@@ -101,19 +111,6 @@ def main():
 
     picks.to_csv("data/hindsight_2020_26d.csv", index=False)
     print(f"\nWrote {len(picks)} rows to data/hindsight_2020_26d.csv")
-
-    # Long format for the "wall of checkmarks" calendar chart: one row per
-    # (day, pick slot) so it can be plotted as a 2-row x 29-day grid.
-    wall_rows = []
-    for _, row in picks.iterrows():
-        wall_rows.append({"game_date": row["game_date"], "pick_slot": "Pick 1",
-                           "player_name": row["pick_1"], "hit": row["pick_1_hit"]})
-        wall_rows.append({"game_date": row["game_date"], "pick_slot": "Pick 2",
-                           "player_name": row["pick_2"], "hit": row["pick_2_hit"]})
-    wall = pd.DataFrame(wall_rows)
-    wall["result"] = wall["hit"].map({1: "Hit", 0: "Miss"})
-    wall.to_csv("data/hindsight_wall_2026.csv", index=False)
-    print(f"Wrote {len(wall)} rows to data/hindsight_wall_2026.csv")
 
     # "Meet your regulars": how many of the 29 days each player got picked.
     all_picks = pd.concat([

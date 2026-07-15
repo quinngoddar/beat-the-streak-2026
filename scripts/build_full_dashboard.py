@@ -24,7 +24,7 @@ were too small to show anything useful.
 Assumes all the underlying tables are already bound in the session from the
 earlier fetch/build scripts (batting_game_logs_2026, current_leaderboard_2026,
 backfit_daily_picks_2026, top5_tonight, worst5_pitchers_tonight,
-hindsight_2020_26d, hindsight_wall_2026, hindsight_regulars_2026,
+hindsight_2020_26d, hindsight_regulars_2026,
 jersey_popularity_pool, pick_track_record, hr_rate_stats_2026, winding_up,
 last_updated). Run daily_refresh.py instead of this script directly to
 guarantee all of those are fresh.
@@ -260,12 +260,6 @@ track_record_box = ui.panel(
 
 # ---------- Row 2: Hindsight 20/20 ----------
 
-hindsight_wall_chart = dx.scatter(
-    hindsight_wall_2026.select(), x="game_date", y="pick_slot", color="result",
-    color_discrete_map={"Hit": "#2ca02c", "Miss": "#d62728"},
-    title="Wall of checkmarks -- every pick, every day (last 29 days)",
-)
-
 hindsight_regulars_chart = dx.bar(
     hindsight_regulars_2026.sort_descending("days_picked").select(),
     x="player_name", y="days_picked",
@@ -274,6 +268,76 @@ hindsight_regulars_chart = dx.bar(
 
 _hindsight_df = to_pandas(hindsight_2020_26d.sort("game_date").select())
 _hindsight_df["_date_label"] = _hindsight_df["game_date"].dt.strftime("%b %-d")
+_hindsight_df["pick_1_result"] = _hindsight_df["pick_1_hit"].map({1: "Hit", 0: "Miss"})
+_hindsight_df["pick_2_result"] = _hindsight_df["pick_2_hit"].map({1: "Hit", 0: "Miss"})
+_hindsight_final_streak = int(_hindsight_df["correct_picks_streak"].iloc[-1])
+_hindsight_final_date = _hindsight_df["game_date"].iloc[-1]
+
+CHART_BG = "#1e1e24"
+CHART_GRID = "rgba(255, 255, 255, 0.08)"
+CHART_BLUE = "#3987e5"
+
+def _style_hindsight_chart(figure):
+    # Same treatment as the Backfit Streak chart: a rising streak-length area
+    # instead of a grid of identical dots -- since every day here is a hit,
+    # the old "wall of checkmarks" scatter was just 58 identical green dots
+    # and conveyed nothing. A climbing line to 58, with the real 57-pick
+    # win line marked, actually shows the achievement.
+    figure.update_traces(
+        line=dict(shape="spline", smoothing=0.2, width=2.75, color=CHART_BLUE),
+        fill="tozeroy",
+        fillgradient=dict(
+            type="vertical",
+            colorscale=[[0, "rgba(57, 135, 229, 0)"], [1, "rgba(57, 135, 229, 0.45)"]],
+        ),
+        customdata=_hindsight_df[["pick_1", "pick_1_result", "pick_2", "pick_2_result"]].to_numpy(),
+        hovertemplate=(
+            "<b>%{x|%b %-d, %Y}</b><br>"
+            "Pick 1: %{customdata[0]} (%{customdata[1]})<br>"
+            "Pick 2: %{customdata[2]} (%{customdata[3]})<br>"
+            "Correct picks in a row: %{y}"
+            "<extra></extra>"
+        ),
+    )
+    figure.add_hline(
+        y=57, line_width=1.5, line_dash="dot", line_color="#e34948",
+        annotation_text="57 needed to win", annotation_position="bottom left",
+        annotation_font_color="white", annotation_bgcolor="rgba(0,0,0,0.75)",
+        annotation_bordercolor="#e34948", annotation_borderwidth=1,
+    )
+    figure.add_annotation(
+        x=_hindsight_final_date, y=_hindsight_final_streak,
+        text=f"{_hindsight_final_streak} correct picks -- clears the 57-pick bar to win!",
+        showarrow=True, arrowhead=2, arrowcolor=CHART_BLUE, arrowwidth=1.5,
+        ax=-60, ay=-40, yanchor="bottom",
+        font=dict(color="white", size=13), bgcolor="rgba(20, 20, 26, 0.92)",
+        bordercolor=CHART_BLUE, borderwidth=1, borderpad=8,
+    )
+    figure.update_layout(
+        height=420,
+        plot_bgcolor=CHART_BG, paper_bgcolor=CHART_BG,
+        font=dict(color="#e6e6e6", size=13),
+        title=dict(font=dict(size=16)),
+        margin=dict(l=80, r=40, t=70, b=60),
+        xaxis=dict(
+            title=dict(text="Game Date", font=dict(size=15)),
+            tickfont=dict(size=13),
+            gridcolor=CHART_GRID, zerolinecolor=CHART_GRID, showgrid=True,
+        ),
+        yaxis=dict(
+            title=dict(text="Correct Picks in a Row", font=dict(size=15)),
+            tickfont=dict(size=13),
+            gridcolor=CHART_GRID, zerolinecolor=CHART_GRID,
+            automargin=True, showgrid=True, range=[0, max(_hindsight_final_streak * 1.15, 62)],
+        ),
+    )
+    return figure
+
+hindsight_progression_chart = dx.area(
+    hindsight_2020_26d.sort("game_date").select(), x="game_date", y="correct_picks_streak",
+    title="29 Day Progression",
+    unsafe_update_figure=_style_hindsight_chart,
+)
 
 def _pick_line(row):
     mark1 = "✓" if row["pick_1_hit"] else "✗"
@@ -313,7 +377,7 @@ hindsight_box = ui.panel(
             ),
             direction="row", gap="size-100", align_items="center",
         ),
-        ui.flex(hindsight_wall_chart, hindsight_regulars_chart, direction="row", gap="size-100"),
+        ui.flex(hindsight_progression_chart, hindsight_regulars_chart, direction="row", gap="size-100"),
         ui.dialog_trigger(
             ui.action_button("Show day-by-day picks"),
             ui.dialog(

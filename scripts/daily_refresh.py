@@ -50,7 +50,6 @@ LOAD_STEPS = [
     ("data/backfit_top_streaks.csv", "backfit_top_streaks"),
     ("data/current_leaderboard_2026.csv", "current_leaderboard_2026"),
     ("data/hindsight_2020_26d.csv", "hindsight_2020_26d"),
-    ("data/hindsight_wall_2026.csv", "hindsight_wall_2026"),
     ("data/hindsight_regulars_2026.csv", "hindsight_regulars_2026"),
     ("data/jersey_popularity_pool.csv", "jersey_popularity_pool"),
     ("data/top5_tonight.csv", "top5_tonight"),
