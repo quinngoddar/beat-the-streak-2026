@@ -575,14 +575,11 @@ _backfit_total = len(_backfit_df)
 _backfit_hit_rate = _backfit_hits / _backfit_total
 
 BACKFIT_FULL_DESCRIPTION = (
-    "One real pick a day, all season -- no hindsight, no cherry-picking. "
-    "Each day, before the games happen, the algorithm bets on whoever has "
-    "the best composite score (the same criteria behind tonight's Top 5), "
-    f"and it's been right {_backfit_hit_rate:.1%} of the time this season "
-    f"({_backfit_hits} of {_backfit_total} picks). This is Hindsight 20/20's "
-    "honest counterpart: nothing curated, so the streak breaks often -- the "
-    f"best run so far is {_backfit_longest} games in a row. Hover the chart "
-    "for that day's pick, or see every pick below."
+    "Each day, this algorithm scores each player based on criteria (see "
+    "“Top 5 Hit Picks Tonight”). This chart tracks how accurate those picks "
+    f"are. The Backfit Streak model has gotten it right {_backfit_hit_rate:.1%} "
+    f"of the time this season -- {_backfit_hits} hits out of {_backfit_total} "
+    f"picks, with its longest streak being {_backfit_longest} games."
 )
 
 backfit_box = ui.panel(
