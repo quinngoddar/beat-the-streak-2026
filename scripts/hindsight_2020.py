@@ -18,7 +18,6 @@ that both got a hit -- preferring the highest jersey-rank (most popular)
 such pair, so the picks stay as recognizable as possible while still being
 real, honest results.
 """
-from datetime import date, timedelta
 from itertools import combinations
 
 import pandas as pd
@@ -80,7 +79,13 @@ def main():
     print(f"Popular-and-active pool: {len(pool)} players")
     print(pool[["jersey_rank", "jersey_name"]].to_string(index=False))
 
-    cutoff = pd.Timestamp(date.today() - timedelta(days=LOOKBACK_DAYS))
+    # Anchor the window to the last LOOKBACK_DAYS days that actually HAD
+    # games, not a fixed calendar cutoff -- a stretch like the All-Star
+    # break has no games at all, and a calendar-day cutoff would just eat
+    # into the window and come up short instead of reaching further back
+    # to make up for it.
+    available_dates = sorted(raw["game_date"].dropna().unique())
+    cutoff = pd.Timestamp(available_dates[-LOOKBACK_DAYS])
     picks = simulate(raw, pool, cutoff)
 
     streak, longest, running = 0, 0, []
