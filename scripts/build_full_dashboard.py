@@ -359,7 +359,7 @@ HINDSIGHT_FULL_DESCRIPTION_P2 = (
 hindsight_box = ui.panel(
     ui.flex(
         ui.flex(
-            ui.text("58 correct picks in a row, real jersey-popularity picks, real BTS rule."),
+            ui.text("Pick Your Favorites, Beat The Streak"),
             ui.dialog_trigger(
                 ui.action_button("What does this show?"),
                 ui.dialog(
