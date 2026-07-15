@@ -570,24 +570,25 @@ backfit_day_list = ui.flex(
     gap="size-50",
 )
 
+_backfit_hits = int(_backfit_df["gwh"].sum())
+_backfit_total = len(_backfit_df)
+_backfit_hit_rate = _backfit_hits / _backfit_total
+
 BACKFIT_FULL_DESCRIPTION = (
-    "A single disciplined pick per day, all season: each day, before "
-    "anything happens, pick whoever has the best composite score -- the "
-    "same criteria behind tonight's Top 5 picks (trailing 10-game form, "
-    "anchored by real Baseball Savant quality-of-contact metrics: xBA, "
-    "BACON/xBACON, strikeout rate, hard-hit%, sweet-spot%) -- and see if "
-    "they get a hit. No hindsight, no 2-pick hedge -- just one real-time "
-    "algorithmic pick, replayed across the whole 2026 season. This is "
-    "Hindsight 20/20's honest counterpart: no cheating, so the streak "
-    f"breaks constantly -- the longest run so far is {_backfit_longest} "
-    "games, shown below. Hover any point on the chart for that day's "
-    "pick and PAA, or see every pick below."
+    "One real pick a day, all season -- no hindsight, no cherry-picking. "
+    "Each day, before the games happen, the algorithm bets on whoever has "
+    "the best composite score (the same criteria behind tonight's Top 5), "
+    f"and it's been right {_backfit_hit_rate:.1%} of the time this season "
+    f"({_backfit_hits} of {_backfit_total} picks). This is Hindsight 20/20's "
+    "honest counterpart: nothing curated, so the streak breaks often -- the "
+    f"best run so far is {_backfit_longest} games in a row. Hover the chart "
+    "for that day's pick, or see every pick below."
 )
 
 backfit_box = ui.panel(
     ui.flex(
         ui.flex(
-            ui.text(f"One disciplined pick a day, all season -- no hindsight. Longest run so far: {_backfit_longest} games."),
+            ui.text(f"Right {_backfit_hit_rate:.1%} of the time this season. Longest run so far: {_backfit_longest} games."),
             ui.dialog_trigger(
                 ui.action_button("What does this show?"),
                 ui.dialog(
