@@ -51,13 +51,16 @@ DH_BLUE = "#5E7AFA"  # brightened from Deephaven's official #3A57E1 -- the true
 DH_CYAN = "#4DCCFA"
 DH_PINK = "#F33666"
 DH_GOLD = "#FDD041"
-DH_BG = "#1e1e24"
+DH_BG = "#12182b"  # dark navy instead of neutral charcoal -- ties the background to the blue/cyan brand family
 DH_GRID = "rgba(255, 255, 255, 0.08)"
 
-DH_CYAN_SCALE = ["#12283f", DH_CYAN]  # sequential: dark navy -> bright cyan, low -> high value
+DH_CYAN_SCALE = ["#2C5F7C", DH_CYAN]  # sequential, subtle: closer-toned low -> high value
 
 def _style_generic_bar_chart(figure):
-    figure.update_layout(plot_bgcolor=DH_BG, paper_bgcolor=DH_BG, font=dict(color="#e6e6e6"))
+    figure.update_layout(
+        plot_bgcolor=DH_BG, paper_bgcolor=DH_BG, font=dict(color="#e6e6e6"),
+        coloraxis_showscale=False,
+    )
     return figure
 
 # ---------- Row 1: tonight's picks ----------
@@ -302,6 +305,7 @@ def _style_hindsight_regulars_chart(figure):
         font=dict(color="#e6e6e6", size=13),
         title=dict(font=dict(size=16)),
         margin=dict(l=80, r=40, t=70, b=60),
+        coloraxis_showscale=False,
         xaxis=dict(tickfont=dict(size=13), gridcolor=DH_GRID),
         yaxis=dict(
             title=dict(font=dict(size=15)), tickfont=dict(size=13),
@@ -360,10 +364,10 @@ def _style_hindsight_chart(figure):
     figure.add_annotation(
         x=_hindsight_final_date, y=_hindsight_final_streak,
         text=f"{_hindsight_final_streak} correct picks -- clears the 57-pick bar to win!",
-        showarrow=True, arrowhead=2, arrowcolor=DH_GOLD, arrowwidth=1.5,
+        showarrow=True, arrowhead=2, arrowcolor=DH_CYAN, arrowwidth=1.5,
         ax=-60, ay=-40, yanchor="bottom",
-        font=dict(color="#1e1e24", size=13), bgcolor=DH_GOLD,
-        bordercolor=DH_GOLD, borderwidth=1, borderpad=8,
+        font=dict(color="white", size=13), bgcolor="rgba(0,0,0,0.75)",
+        bordercolor=DH_CYAN, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
         plot_bgcolor=CHART_BG, paper_bgcolor=CHART_BG,
@@ -500,7 +504,10 @@ def _add_league_avg_line(figure):
         annotation_font_color="white", annotation_bgcolor="rgba(0,0,0,0.75)",
         annotation_bordercolor=DH_PINK, annotation_borderwidth=1,
     )
-    figure.update_layout(plot_bgcolor=DH_BG, paper_bgcolor=DH_BG, font=dict(color="#e6e6e6"))
+    figure.update_layout(
+        plot_bgcolor=DH_BG, paper_bgcolor=DH_BG, font=dict(color="#e6e6e6"),
+        coloraxis_showscale=False,
+    )
     return figure
 
 WHOS_HOT_FULL_DESCRIPTION = (
@@ -571,10 +578,10 @@ def _style_backfit_chart(figure):
     figure.add_annotation(
         x=_backfit_peak["game_date"], y=_backfit_longest,
         text=f"Longest run: {_backfit_longest} games ({_backfit_peak['player_name']})",
-        showarrow=True, arrowhead=2, arrowcolor=DH_GOLD, arrowwidth=1.5,
+        showarrow=True, arrowhead=2, arrowcolor=DH_CYAN, arrowwidth=1.5,
         ax=0, ay=-45, yanchor="bottom",
-        font=dict(color="#1e1e24", size=13), bgcolor=DH_GOLD,
-        bordercolor=DH_GOLD, borderwidth=1, borderpad=8,
+        font=dict(color="white", size=13), bgcolor="rgba(0,0,0,0.75)",
+        bordercolor=DH_CYAN, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
         height=600,
