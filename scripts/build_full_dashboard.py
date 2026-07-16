@@ -5,9 +5,9 @@ every section built so far into one cohesive, interactive app:
   Row 0: Last updated timestamp
   Row 1: Top 5 hit picks tonight | Worst 5 starting pitchers tonight | Track Record
          (each ranked list; click "Why these picks?" for a full-size detail modal)
-  Row 2: "Hindsight 20/20" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 29 days (58 picks, clears the real 57-pick bar)
+  Row 2: "In Hindsight" -- real jersey-sales-popular picks, BOTH must hit (real BTS rule), last 29 days (58 picks, clears the real 57-pick bar)
   Row 3: Season BA Leaders | Who's Hot (vs. league average) | Backfit streak simulation
-  Row 4: "Winding Up" -- tonight's top 3 blowing-out parks + best HR matchup in each
+  Row 4: "Gone With The Wind" -- tonight's top 3 blowing-out parks + best HR matchup in each
 
 Every chart is built from a table that's passed through .select() first, even
 if it's just a light .view()/.sort() of an Arrow-imported table: charts built
@@ -282,7 +282,7 @@ track_record_box = ui.flex(
     direction="column", gap="size-100",
 )
 
-# ---------- Row 2: Hindsight 20/20 ----------
+# ---------- Row 2: In Hindsight ----------
 
 def _style_hindsight_regulars_chart(figure):
     figure.update_traces(marker_color=DH_CYAN)
@@ -402,7 +402,7 @@ hindsight_box = ui.panel(
             ui.dialog_trigger(
                 ui.action_button("What does this show?"),
                 ui.dialog(
-                    ui.heading("Hindsight 20/20"),
+                    ui.heading("In Hindsight"),
                     ui.content(
                         ui.flex(
                             ui.text(HINDSIGHT_FULL_DESCRIPTION_P1),
@@ -434,7 +434,7 @@ hindsight_box = ui.panel(
         gap="size-100",
         height="100%",
     ),
-    title="Hindsight 20/20",
+    title="In Hindsight",
 )
 
 # ---------- Row 3: season analytics (rebuilt fresh here) ----------
@@ -654,7 +654,7 @@ backfit_box = ui.flex(
     gap="size-100",
 )
 
-# ---------- Row 4: Winding Up ----------
+# ---------- Row 4: Gone With The Wind ----------
 
 try:
     _winding_df = to_pandas(winding_up.select())
@@ -694,7 +694,7 @@ else:
 
 winding_up_box = ui.panel(
     winding_up_content,
-    title="Winding Up",
+    title="Gone With The Wind",
 )
 
 # ---------- Last updated ----------
