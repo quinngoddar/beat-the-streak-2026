@@ -44,15 +44,19 @@ NO_GAMES_TODAY = __NO_GAMES_TODAY__
 # Deephaven's real brand palette (the four colors in their logo mark, per
 # deephaven.io/company/brand), used as the dashboard's accent colors
 # throughout so it reads as a Deephaven product, not a generic dark theme.
-DH_BLUE = "#3A57E1"
+DH_BLUE = "#5E7AFA"  # brightened from Deephaven's official #3A57E1 -- the true
+                     # brand blue only has 2.87:1 contrast against our dark
+                     # chart background (below the 3:1 visibility floor); this
+                     # tint keeps the same hue with real contrast (4.45:1)
 DH_CYAN = "#4DCCFA"
 DH_PINK = "#F33666"
 DH_GOLD = "#FDD041"
 DH_BG = "#1e1e24"
 DH_GRID = "rgba(255, 255, 255, 0.08)"
 
+DH_CYAN_SCALE = ["#12283f", DH_CYAN]  # sequential: dark navy -> bright cyan, low -> high value
+
 def _style_generic_bar_chart(figure):
-    figure.update_traces(marker_color=DH_CYAN)
     figure.update_layout(plot_bgcolor=DH_BG, paper_bgcolor=DH_BG, font=dict(color="#e6e6e6"))
     return figure
 
@@ -78,6 +82,7 @@ else:
     top5_detail_chart = dx.bar(
         top5_tonight.select(), x="batter_name", y="composite_score",
         title="Top 5 tonight -- composite score (trailing form + matchup + quality metrics)",
+        color="composite_score", color_continuous_scale=DH_CYAN_SCALE,
         unsafe_update_figure=_style_generic_bar_chart,
     )
     _team_counts = _top5_df["team"].value_counts()
@@ -180,6 +185,7 @@ else:
     worst5_detail_chart = dx.bar(
         worst5_pitchers_tonight.select(), x="pitcher_name", y="paa_allowed",
         title="Worst 5 tonight -- season PAA allowed",
+        color="paa_allowed", color_continuous_scale=DH_CYAN_SCALE,
         unsafe_update_figure=_style_generic_bar_chart,
     )
     _worst5_df = to_pandas(worst5_pitchers_tonight.select())
@@ -291,7 +297,6 @@ track_record_box = ui.flex(
 # ---------- Row 2: In Hindsight ----------
 
 def _style_hindsight_regulars_chart(figure):
-    figure.update_traces(marker_color=DH_CYAN)
     figure.update_layout(
         plot_bgcolor=DH_BG, paper_bgcolor=DH_BG,
         font=dict(color="#e6e6e6", size=13),
@@ -309,6 +314,7 @@ hindsight_regulars_chart = dx.bar(
     hindsight_regulars_2026.sort_descending("days_picked").select(),
     x="player_name", y="days_picked",
     title="Meet your regulars -- how many of the 29 days each popular player carried",
+    color="days_picked", color_continuous_scale=DH_CYAN_SCALE,
     unsafe_update_figure=_style_hindsight_regulars_chart,
 )
 
@@ -381,6 +387,7 @@ def _style_hindsight_chart(figure):
 hindsight_progression_chart = dx.area(
     hindsight_2020_26d.sort("game_date").select(), x="game_date", y="correct_picks_streak",
     title="29 Day Progression",
+    color_discrete_sequence=[DH_BLUE],
     unsafe_update_figure=_style_hindsight_chart,
 )
 
@@ -487,7 +494,6 @@ league_avg_paa = to_pandas(league_avg_row)["LeagueAvgPAA"][0]
 leaderboard_view2 = current_leaderboard_2026.sort("rank").select()
 
 def _add_league_avg_line(figure):
-    figure.update_traces(marker_color=DH_CYAN)
     figure.add_hline(
         y=league_avg_paa, line_width=2, line_dash="dash", line_color=DH_PINK,
         annotation_text=f"MLB avg PAA ({league_avg_paa:.3f})", annotation_position="bottom right",
@@ -520,6 +526,7 @@ leaderboard_box = ui.flex(
     dx.bar(
         leaderboard_view2, x="player_name", y="trailing_paa",
         title="Current top picks vs. MLB average (trailing 10-game PAA)",
+        color="trailing_paa", color_continuous_scale=DH_CYAN_SCALE,
         unsafe_update_figure=_add_league_avg_line,
     ),
     direction="column",
@@ -593,6 +600,7 @@ def _style_backfit_chart(figure):
 backfit_streak_chart = dx.area(
     backfit_view, x="game_date", y="streak_after_pick",
     title="Backfit streak length over the season -- composite score (trailing form + Baseball Savant metrics)",
+    color_discrete_sequence=[DH_BLUE],
     unsafe_update_figure=_style_backfit_chart,
 )
 
