@@ -256,25 +256,28 @@ else:
         f"{_nights} night(s) tracked so far. Scratched/did-not-play picks are excluded, "
         f"not counted as misses."
     )
-    _history_df = _track_df.copy()
-    _history_df["pick_date"] = pd.to_datetime(_history_df["pick_date"]).dt.strftime("%Y-%m-%d")
-    _history_df = _history_df.sort_values("pick_date", ascending=False)
-    _history_table = to_table(_history_df)
+    _history_df = _resolved.copy().sort_values("pick_date", ascending=False)
+    _history_df["_date_label"] = pd.to_datetime(_history_df["pick_date"]).dt.strftime("%b %-d")
+
+    def _track_day_line(date_label, day_df):
+        parts = []
+        for _, row in day_df.sort_values("rank").iterrows():
+            mark = "✅" if row["hit"] == 1 else "❌"
+            parts.append(f"#{row['rank']} {row['batter_name']} {mark}")
+        return f"{date_label}:  " + "   ".join(parts)
+
+    track_record_day_list = ui.flex(
+        *[
+            ui.text(_track_day_line(date_label, day_df))
+            for date_label, day_df in _history_df.groupby("_date_label", sort=False)
+        ],
+        direction="column",
+        gap="size-50",
+    )
 
     track_record_content = ui.flex(
         ui.text(_summary_text),
-        ui.dialog_trigger(
-            ui.action_button("Show full history"),
-            ui.dialog(
-                ui.heading("Track record -- every resolved pick"),
-                ui.content(ui.table(_history_table, show_search=False, height="70vh")),
-                size="L",
-                width="90vw",
-                max_width="1600px",
-                height="80vh",
-            ),
-            type="modal",
-        ),
+        track_record_day_list,
         direction="column",
         gap="size-100",
     )
