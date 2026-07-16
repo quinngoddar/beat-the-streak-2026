@@ -267,8 +267,11 @@ else:
             ui.action_button("Show full history"),
             ui.dialog(
                 ui.heading("Track record -- every resolved pick"),
-                ui.content(ui.table(_history_table, show_search=False)),
+                ui.content(ui.table(_history_table, show_search=False, height="70vh")),
                 size="L",
+                width="90vw",
+                max_width="1600px",
+                height="80vh",
             ),
             type="modal",
         ),
@@ -379,8 +382,8 @@ hindsight_progression_chart = dx.area(
 )
 
 def _pick_line(row):
-    mark1 = "✓" if row["pick_1_hit"] else "✗"
-    mark2 = "✓" if row["pick_2_hit"] else "✗"
+    mark1 = "✅" if row["pick_1_hit"] else "❌"
+    mark2 = "✅" if row["pick_2_hit"] else "❌"
     return f"{row['_date_label']}:  {row['pick_1']} {mark1}   &   {row['pick_2']} {mark2}"
 
 hindsight_day_list = ui.flex(
@@ -492,10 +495,8 @@ def _add_league_avg_line(figure):
     return figure
 
 WHOS_HOT_FULL_DESCRIPTION = (
-    f"MLB league-average PAA is {league_avg_paa:.3f} (red dashed line). "
-    "Everyone on this leaderboard is running well above that -- the gap "
-    "between the bars and the line is how much hotter these guys are than "
-    "a typical hitter right now."
+    "This display shows whose swinging it the best in baseball over the "
+    "last 10 games relative to the MLB average."
 )
 
 leaderboard_box = ui.flex(
@@ -617,17 +618,16 @@ _backfit_total = len(_backfit_df)
 _backfit_hit_rate = _backfit_hits / _backfit_total
 
 BACKFIT_FULL_DESCRIPTION = (
-    "Each day, this algorithm scores each player based on criteria (see "
-    "“Top 5 Hit Picks Tonight”). This chart tracks how accurate those picks "
-    f"are. The Backfit Streak model has gotten it right {_backfit_hit_rate:.1%} "
-    f"of the time this season -- {_backfit_hits} hits out of {_backfit_total} "
-    f"picks, with its longest streak being {_backfit_longest} games."
+    "Based on the criteria outlined in “Top 5 Hit Picks Tonight,” this chart "
+    "tracks how accurate this model has been this season.  Thus far, the "
+    f"model had picked correctly {_backfit_hits} out of {_backfit_total} "
+    f"attempts, with its longest streak being {_backfit_longest} games"
 )
 
 backfit_box = ui.flex(
     ui.heading("Backfit Streak"),
     ui.flex(
-        ui.text(f"Right {_backfit_hit_rate:.1%} of the time this season. Longest run so far: {_backfit_longest} games."),
+        ui.text(f"Success Rate: {_backfit_hit_rate:.1%}  |    Longest Streak: {_backfit_longest}"),
         ui.dialog_trigger(
             ui.action_button("What does this show?"),
             ui.dialog(
