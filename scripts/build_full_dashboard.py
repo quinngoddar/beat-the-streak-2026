@@ -136,10 +136,9 @@ else:
         gap="size-100",
     )
 
-top5_box = ui.flex(
-    ui.heading("Top 5 Hit Picks Tonight"),
+top5_box = ui.panel(
     top5_content,
-    direction="column", gap="size-100",
+    title="Top 5 Hit Picks Tonight",
 )
 
 try:
@@ -202,10 +201,9 @@ else:
         gap="size-100",
     )
 
-worst5_box = ui.flex(
-    ui.heading("Worst 5 Pitchers Tonight"),
+worst5_box = ui.panel(
     worst5_content,
-    direction="column", gap="size-100",
+    title="Worst 5 Pitchers Tonight",
 )
 
 try:
@@ -255,18 +253,33 @@ else:
         gap="size-100",
     )
 
-track_record_box = ui.flex(
-    ui.heading("Track Record"),
+track_record_box = ui.panel(
     track_record_content,
-    direction="column", gap="size-100",
+    title="Track Record",
 )
 
 # ---------- Row 2: Hindsight 20/20 ----------
+
+def _style_hindsight_regulars_chart(figure):
+    figure.update_layout(
+        height=650,
+        plot_bgcolor="#1e1e24", paper_bgcolor="#1e1e24",
+        font=dict(color="#e6e6e6", size=13),
+        title=dict(font=dict(size=16)),
+        margin=dict(l=80, r=40, t=70, b=60),
+        xaxis=dict(tickfont=dict(size=13), gridcolor="rgba(255, 255, 255, 0.08)"),
+        yaxis=dict(
+            title=dict(font=dict(size=15)), tickfont=dict(size=13),
+            gridcolor="rgba(255, 255, 255, 0.08)", automargin=True,
+        ),
+    )
+    return figure
 
 hindsight_regulars_chart = dx.bar(
     hindsight_regulars_2026.sort_descending("days_picked").select(),
     x="player_name", y="days_picked",
     title="Meet your regulars -- how many of the 29 days each popular player carried",
+    unsafe_update_figure=_style_hindsight_regulars_chart,
 )
 
 _hindsight_df = to_pandas(hindsight_2020_26d.sort("game_date").select())
@@ -317,7 +330,7 @@ def _style_hindsight_chart(figure):
         bordercolor=CHART_BLUE, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
-        height=420,
+        height=650,
         plot_bgcolor=CHART_BG, paper_bgcolor=CHART_BG,
         font=dict(color="#e6e6e6", size=13),
         title=dict(font=dict(size=16)),
@@ -359,8 +372,7 @@ HINDSIGHT_FULL_DESCRIPTION_P2 = (
     "the MLB's most popular players according to official jersey sales and zero stats."
 )
 
-hindsight_box = ui.flex(
-    ui.heading("Hindsight 20/20"),
+hindsight_box = ui.panel(
     ui.flex(
         ui.flex(
             ui.text("Pick Your Favorites, Beat The Streak"),
@@ -394,7 +406,7 @@ hindsight_box = ui.flex(
         direction="column",
         gap="size-100",
     ),
-    direction="column", gap="size-100",
+    title="Hindsight 20/20",
 )
 
 # ---------- Row 3: season analytics (rebuilt fresh here) ----------
@@ -413,8 +425,7 @@ BA_LEADERS_FULL_DESCRIPTION = (
     "full-season picture, as opposed to Who's Hot's last-10-games form."
 )
 
-season_trend_box = ui.flex(
-    ui.heading("Season BA Leaders"),
+season_trend_box = ui.panel(
     ui.flex(
         ui.flex(
             ui.text("MLB's real official batting-average leaders, with our own PAA attached."),
@@ -433,7 +444,7 @@ season_trend_box = ui.flex(
         direction="column",
         gap="size-100",
     ),
-    direction="column", gap="size-100",
+    title="Season BA Leaders",
 )
 
 league_avg_row = batting_game_logs_2026.agg_by(
@@ -459,8 +470,7 @@ WHOS_HOT_FULL_DESCRIPTION = (
     "a typical hitter right now."
 )
 
-leaderboard_box = ui.flex(
-    ui.heading("Who's Hot"),
+leaderboard_box = ui.panel(
     ui.flex(
         ui.flex(
             ui.text(f"Hitters running hottest over their last 10 games, vs. the {league_avg_paa:.3f} MLB average."),
@@ -483,7 +493,7 @@ leaderboard_box = ui.flex(
         direction="column",
         gap="size-100",
     ),
-    direction="column", gap="size-100",
+    title="Who's Hot",
 )
 
 backfit_view = backfit_daily_picks_2026.update(["Result = gwh == 1 ? `Hit` : `Miss`"]).select()
@@ -530,7 +540,7 @@ def _style_backfit_chart(figure):
         bordercolor=BACKFIT_BLUE, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
-        height=460,
+        height=600,
         plot_bgcolor=BACKFIT_BG,
         paper_bgcolor=BACKFIT_BG,
         font=dict(color="#e6e6e6", size=13),
@@ -588,8 +598,7 @@ BACKFIT_FULL_DESCRIPTION = (
     f"picks, with its longest streak being {_backfit_longest} games."
 )
 
-backfit_box = ui.flex(
-    ui.heading("Backfit Streak"),
+backfit_box = ui.panel(
     ui.flex(
         ui.flex(
             ui.text(f"Right {_backfit_hit_rate:.1%} of the time this season. Longest run so far: {_backfit_longest} games."),
@@ -618,7 +627,7 @@ backfit_box = ui.flex(
         direction="column",
         gap="size-100",
     ),
-    direction="column", gap="size-100",
+    title="Backfit Streak",
 )
 
 # ---------- Row 4: Winding Up ----------
@@ -659,10 +668,9 @@ else:
         gap="size-100",
     )
 
-winding_up_box = ui.flex(
-    ui.heading("Winding Up"),
+winding_up_box = ui.panel(
     winding_up_content,
-    direction="column", gap="size-100",
+    title="Winding Up",
 )
 
 # ---------- Last updated ----------
@@ -675,33 +683,24 @@ last_updated_box = ui.panel(
 
 # ---------- Assemble (tabbed) ----------
 
-tonights_picks_tab = ui.panel(
-    ui.column(
-        ui.row(top5_box, worst5_box, height=5),
-        ui.row(season_trend_box, leaderboard_box, height=5),
-    ),
-    title="Tonight's Picks",
+# Panels can't nest inside other panels -- each tab below is a bare
+# row/column of real panels (no wrapping panel), which is the pattern
+# Deephaven actually allows for grouping multiple panels under one tab.
+tonights_picks_tab = ui.column(
+    ui.row(top5_box, leaderboard_box, height=5),
+    ui.row(season_trend_box, worst5_box, height=5),
 )
 
-model_history_tab = ui.panel(
-    ui.row(track_record_box, backfit_box, height=8),
-    title="Model History",
-)
-
-hindsight_tab = ui.panel(
-    hindsight_box,
-    title="Hindsight 20/20",
-)
-
-winding_up_tab = ui.panel(
-    winding_up_box,
-    title="Winding Up",
+model_history_tab = ui.row(
+    ui.column(track_record_box, width=30),
+    ui.column(backfit_box, width=70),
+    height=8,
 )
 
 bts_dashboard = ui.dashboard(
     ui.column(
         ui.row(last_updated_box, height=1),
-        ui.stack(tonights_picks_tab, model_history_tab, hindsight_tab, winding_up_tab, height=11),
+        ui.stack(tonights_picks_tab, model_history_tab, hindsight_box, winding_up_box, height=11),
     )
 )
 """
