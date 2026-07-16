@@ -665,15 +665,35 @@ last_updated_box = ui.panel(
     ui.text(f"Last updated: {_last_updated_str}  (run daily_refresh.py to refresh)"),
 )
 
-# ---------- Assemble ----------
+# ---------- Assemble (tabbed) ----------
+
+tonights_picks_tab = ui.panel(
+    ui.column(
+        ui.row(top5_box, worst5_box, height=5),
+        ui.row(season_trend_box, leaderboard_box, height=5),
+    ),
+    title="Tonight's Picks",
+)
+
+model_history_tab = ui.panel(
+    ui.row(track_record_box, backfit_box, height=8),
+    title="Model History",
+)
+
+hindsight_tab = ui.panel(
+    hindsight_box,
+    title="Hindsight 20/20",
+)
+
+winding_up_tab = ui.panel(
+    winding_up_box,
+    title="Winding Up",
+)
 
 bts_dashboard = ui.dashboard(
     ui.column(
         ui.row(last_updated_box, height=1),
-        ui.row(top5_box, worst5_box, track_record_box, height=5),
-        ui.row(hindsight_box, height=4),
-        ui.row(season_trend_box, leaderboard_box, backfit_box, height=7),
-        ui.row(winding_up_box, height=4),
+        ui.stack(tonights_picks_tab, model_history_tab, hindsight_tab, winding_up_tab, height=11),
     )
 )
 """
