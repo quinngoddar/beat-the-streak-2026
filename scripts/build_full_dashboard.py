@@ -136,9 +136,10 @@ else:
         gap="size-100",
     )
 
-top5_box = ui.panel(
+top5_box = ui.flex(
+    ui.heading("Top 5 Hit Picks Tonight"),
     top5_content,
-    title="Top 5 Hit Picks Tonight",
+    direction="column", gap="size-100",
 )
 
 try:
@@ -201,9 +202,10 @@ else:
         gap="size-100",
     )
 
-worst5_box = ui.panel(
+worst5_box = ui.flex(
+    ui.heading("Worst 5 Pitchers Tonight"),
     worst5_content,
-    title="Worst 5 Pitchers Tonight",
+    direction="column", gap="size-100",
 )
 
 try:
@@ -253,9 +255,10 @@ else:
         gap="size-100",
     )
 
-track_record_box = ui.panel(
+track_record_box = ui.flex(
+    ui.heading("Track Record"),
     track_record_content,
-    title="Track Record",
+    direction="column", gap="size-100",
 )
 
 # ---------- Row 2: Hindsight 20/20 ----------
@@ -393,7 +396,10 @@ hindsight_box = ui.panel(
             ),
             direction="row", gap="size-100", align_items="center",
         ),
-        ui.flex(hindsight_progression_chart, hindsight_regulars_chart, direction="row", gap="size-100"),
+        ui.flex(
+            hindsight_progression_chart, hindsight_regulars_chart,
+            direction="row", gap="size-100", width="100%", justify_content="center",
+        ),
         ui.dialog_trigger(
             ui.action_button("Show day-by-day picks"),
             ui.dialog(
@@ -425,26 +431,24 @@ BA_LEADERS_FULL_DESCRIPTION = (
     "full-season picture, as opposed to Who's Hot's last-10-games form."
 )
 
-season_trend_box = ui.panel(
+season_trend_box = ui.flex(
+    ui.heading("Season BA Leaders"),
     ui.flex(
-        ui.flex(
-            ui.text("MLB's real official batting-average leaders, with our own PAA attached."),
-            ui.dialog_trigger(
-                ui.action_button("What does this show?"),
-                ui.dialog(
-                    ui.heading("Season BA Leaders"),
-                    ui.content(ui.text(BA_LEADERS_FULL_DESCRIPTION)),
-                    size="M",
-                ),
-                type="modal",
+        ui.text("MLB's real official batting-average leaders, with our own PAA attached."),
+        ui.dialog_trigger(
+            ui.action_button("What does this show?"),
+            ui.dialog(
+                ui.heading("Season BA Leaders"),
+                ui.content(ui.text(BA_LEADERS_FULL_DESCRIPTION)),
+                size="M",
             ),
-            direction="row", gap="size-100", align_items="center",
+            type="modal",
         ),
-        ui.table(ba_leaders_view, show_search=False),
-        direction="column",
-        gap="size-100",
+        direction="row", gap="size-100", align_items="center",
     ),
-    title="Season BA Leaders",
+    ui.table(ba_leaders_view, show_search=False),
+    direction="column",
+    gap="size-100",
 )
 
 league_avg_row = batting_game_logs_2026.agg_by(
@@ -470,30 +474,28 @@ WHOS_HOT_FULL_DESCRIPTION = (
     "a typical hitter right now."
 )
 
-leaderboard_box = ui.panel(
+leaderboard_box = ui.flex(
+    ui.heading("Who's Hot"),
     ui.flex(
-        ui.flex(
-            ui.text(f"Hitters running hottest over their last 10 games, vs. the {league_avg_paa:.3f} MLB average."),
-            ui.dialog_trigger(
-                ui.action_button("What does this show?"),
-                ui.dialog(
-                    ui.heading("Who's Hot"),
-                    ui.content(ui.text(WHOS_HOT_FULL_DESCRIPTION)),
-                    size="M",
-                ),
-                type="modal",
+        ui.text(f"Hitters running hottest over their last 10 games, vs. the {league_avg_paa:.3f} MLB average."),
+        ui.dialog_trigger(
+            ui.action_button("What does this show?"),
+            ui.dialog(
+                ui.heading("Who's Hot"),
+                ui.content(ui.text(WHOS_HOT_FULL_DESCRIPTION)),
+                size="M",
             ),
-            direction="row", gap="size-100", align_items="center",
+            type="modal",
         ),
-        dx.bar(
-            leaderboard_view2, x="player_name", y="trailing_paa",
-            title="Current top picks vs. MLB average (trailing 10-game PAA)",
-            unsafe_update_figure=_add_league_avg_line,
-        ),
-        direction="column",
-        gap="size-100",
+        direction="row", gap="size-100", align_items="center",
     ),
-    title="Who's Hot",
+    dx.bar(
+        leaderboard_view2, x="player_name", y="trailing_paa",
+        title="Current top picks vs. MLB average (trailing 10-game PAA)",
+        unsafe_update_figure=_add_league_avg_line,
+    ),
+    direction="column",
+    gap="size-100",
 )
 
 backfit_view = backfit_daily_picks_2026.update(["Result = gwh == 1 ? `Hit` : `Miss`"]).select()
@@ -598,36 +600,34 @@ BACKFIT_FULL_DESCRIPTION = (
     f"picks, with its longest streak being {_backfit_longest} games."
 )
 
-backfit_box = ui.panel(
+backfit_box = ui.flex(
+    ui.heading("Backfit Streak"),
     ui.flex(
-        ui.flex(
-            ui.text(f"Right {_backfit_hit_rate:.1%} of the time this season. Longest run so far: {_backfit_longest} games."),
-            ui.dialog_trigger(
-                ui.action_button("What does this show?"),
-                ui.dialog(
-                    ui.heading("Backfit Streak"),
-                    ui.content(ui.text(BACKFIT_FULL_DESCRIPTION)),
-                    size="M",
-                ),
-                type="modal",
-            ),
-            direction="row", gap="size-100", align_items="center",
-        ),
-        backfit_streak_chart,
-        ui.table(backfit_streaks_view, show_search=False, density="compact"),
+        ui.text(f"Right {_backfit_hit_rate:.1%} of the time this season. Longest run so far: {_backfit_longest} games."),
         ui.dialog_trigger(
-            ui.action_button("Show every pick"),
+            ui.action_button("What does this show?"),
             ui.dialog(
-                ui.heading("Every daily pick, all season -- player, PAA, and composite score"),
-                ui.content(backfit_day_list),
-                size="L",
+                ui.heading("Backfit Streak"),
+                ui.content(ui.text(BACKFIT_FULL_DESCRIPTION)),
+                size="M",
             ),
             type="modal",
         ),
-        direction="column",
-        gap="size-100",
+        direction="row", gap="size-100", align_items="center",
     ),
-    title="Backfit Streak",
+    backfit_streak_chart,
+    ui.table(backfit_streaks_view, show_search=False, density="compact"),
+    ui.dialog_trigger(
+        ui.action_button("Show every pick"),
+        ui.dialog(
+            ui.heading("Every daily pick, all season -- player, PAA, and composite score"),
+            ui.content(backfit_day_list),
+            size="L",
+        ),
+        type="modal",
+    ),
+    direction="column",
+    gap="size-100",
 )
 
 # ---------- Row 4: Winding Up ----------
@@ -683,18 +683,33 @@ last_updated_box = ui.panel(
 
 # ---------- Assemble (tabbed) ----------
 
-# Panels can't nest inside other panels -- each tab below is a bare
-# row/column of real panels (no wrapping panel), which is the pattern
-# Deephaven actually allows for grouping multiple panels under one tab.
-tonights_picks_tab = ui.column(
-    ui.row(top5_box, leaderboard_box, height=5),
-    ui.row(season_trend_box, worst5_box, height=5),
+# ui.row/ui.column are golden-layout's own panel-docking primitives --
+# using them to group several sections under ONE tab (row/column of
+# panels, with no wrapping panel) throws "ui.panel must be a top-level
+# component" at render time even though it parses fine server-side. The
+# working pattern (confirmed): each tab is exactly ONE real panel, and
+# ui.grid (a plain CSS grid, unrelated to golden-layout) arranges the
+# sections' content inside that single panel.
+tonights_picks_tab = ui.panel(
+    ui.grid(
+        top5_box, leaderboard_box,
+        season_trend_box, worst5_box,
+        columns=["1fr", "1fr"],
+        rows=["1fr", "1fr"],
+        gap="size-200",
+        height="100%",
+    ),
+    title="Tonight's Picks",
 )
 
-model_history_tab = ui.row(
-    ui.column(track_record_box, width=30),
-    ui.column(backfit_box, width=70),
-    height=8,
+model_history_tab = ui.panel(
+    ui.grid(
+        track_record_box, backfit_box,
+        columns=["30%", "70%"],
+        gap="size-200",
+        height="100%",
+    ),
+    title="Model History",
 )
 
 bts_dashboard = ui.dashboard(
