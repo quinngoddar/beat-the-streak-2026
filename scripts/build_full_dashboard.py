@@ -81,7 +81,7 @@ elif _top5_df is None or len(_top5_df) == 0:
         "Lineups haven't posted yet for tonight's games -- check back later."
     )
 else:
-    top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent", "source"]).select()
+    top5_simple = top5_tonight.view(["rank", "batter_name", "team", "opponent", "source"]).select().format_columns("* = bgfga(colorRGB(18, 24, 43))")
     top5_detail_chart = dx.bar(
         top5_tonight.select(), x="batter_name", y="composite_score",
         title="Top 5 tonight -- composite score (trailing form + matchup + quality metrics)",
@@ -184,7 +184,7 @@ elif _worst5_size == 0:
         "No probable pitchers posted yet for tonight's games -- check back later."
     )
 else:
-    worst5_simple = worst5_pitchers_tonight.view(["rank", "pitcher_name", "team", "opponent"]).select()
+    worst5_simple = worst5_pitchers_tonight.view(["rank", "pitcher_name", "team", "opponent"]).select().format_columns("* = bgfga(colorRGB(18, 24, 43))")
     worst5_detail_chart = dx.bar(
         worst5_pitchers_tonight.select(), x="pitcher_name", y="paa_allowed",
         title="Worst 5 tonight -- season PAA allowed",
@@ -452,6 +452,7 @@ hindsight_box = ui.panel(
         height="100%",
     ),
     title="In Hindsight",
+    background_color=DH_BG,
 )
 
 # ---------- Row 3: season analytics (rebuilt fresh here) ----------
@@ -462,6 +463,7 @@ ba_leaders_view = (
     .sort("rank")
     .head(15)
     .select()
+    .format_columns("* = bgfga(colorRGB(18, 24, 43))")
 )
 BA_LEADERS_FULL_DESCRIPTION = (
     "Season batting average leaders, straight from MLB's own official "
@@ -614,7 +616,7 @@ backfit_streak_chart = dx.area(
 _backfit_streaks_df = to_pandas(backfit_top_streaks.select())
 _backfit_streaks_df["start_date"] = pd.to_datetime(_backfit_streaks_df["start_date"]).dt.strftime("%Y-%m-%d")
 _backfit_streaks_df["end_date"] = pd.to_datetime(_backfit_streaks_df["end_date"]).dt.strftime("%Y-%m-%d")
-backfit_streaks_view = to_table(_backfit_streaks_df)
+backfit_streaks_view = to_table(_backfit_streaks_df).format_columns("* = bgfga(colorRGB(18, 24, 43))")
 
 _backfit_df["_date_label"] = _backfit_df["game_date"].dt.strftime("%b %-d")
 
@@ -713,6 +715,7 @@ else:
 winding_up_box = ui.panel(
     winding_up_content,
     title="Gone With The Wind",
+    background_color=DH_BG,
 )
 
 # ---------- Last updated ----------
@@ -732,6 +735,7 @@ last_updated_box = ui.panel(
         ),
         direction="row", justify_content="space-between", align_items="center", width="100%",
     ),
+    background_color=DH_BG,
 )
 
 # ---------- Assemble (tabbed) ----------
@@ -753,6 +757,7 @@ tonights_picks_tab = ui.panel(
         height="100%",
     ),
     title="Tonight's Picks",
+    background_color=DH_BG,
 )
 
 model_history_tab = ui.panel(
@@ -763,6 +768,7 @@ model_history_tab = ui.panel(
         height="100%",
     ),
     title="Model History",
+    background_color=DH_BG,
 )
 
 bts_dashboard = ui.dashboard(
