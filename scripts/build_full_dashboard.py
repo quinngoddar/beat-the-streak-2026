@@ -265,7 +265,7 @@ track_record_box = ui.flex(
 
 def _style_hindsight_regulars_chart(figure):
     figure.update_layout(
-        height=650,
+        height=800,
         plot_bgcolor="#1e1e24", paper_bgcolor="#1e1e24",
         font=dict(color="#e6e6e6", size=13),
         title=dict(font=dict(size=16)),
@@ -333,7 +333,7 @@ def _style_hindsight_chart(figure):
         bordercolor=CHART_BLUE, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
-        height=650,
+        height=800,
         plot_bgcolor=CHART_BG, paper_bgcolor=CHART_BG,
         font=dict(color="#e6e6e6", size=13),
         title=dict(font=dict(size=16)),
@@ -394,11 +394,12 @@ hindsight_box = ui.panel(
                 ),
                 type="modal",
             ),
-            direction="row", gap="size-100", align_items="center",
+            direction="row", gap="size-100", align_items="center", justify_content="center",
         ),
         ui.flex(
             hindsight_progression_chart, hindsight_regulars_chart,
             direction="row", gap="size-100", width="100%", justify_content="center",
+            flex_grow=1, align_items="center",
         ),
         ui.dialog_trigger(
             ui.action_button("Show day-by-day picks"),
@@ -411,6 +412,8 @@ hindsight_box = ui.panel(
         ),
         direction="column",
         gap="size-100",
+        height="100%",
+        justify_content="center",
     ),
     title="Hindsight 20/20",
 )
