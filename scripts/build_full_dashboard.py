@@ -129,6 +129,8 @@ else:
                     )
                 ),
                 size="L",
+                width="90vw",
+                max_width="1600px",
             ),
             type="modal",
         ),
@@ -195,6 +197,8 @@ else:
                     )
                 ),
                 size="L",
+                width="90vw",
+                max_width="1600px",
             ),
             type="modal",
         ),
@@ -265,7 +269,7 @@ track_record_box = ui.flex(
 
 def _style_hindsight_regulars_chart(figure):
     figure.update_layout(
-        height=800,
+        height=1120,
         plot_bgcolor="#1e1e24", paper_bgcolor="#1e1e24",
         font=dict(color="#e6e6e6", size=13),
         title=dict(font=dict(size=16)),
@@ -333,7 +337,7 @@ def _style_hindsight_chart(figure):
         bordercolor=CHART_BLUE, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
-        height=800,
+        height=1120,
         plot_bgcolor=CHART_BG, paper_bgcolor=CHART_BG,
         font=dict(color="#e6e6e6", size=13),
         title=dict(font=dict(size=16)),
