@@ -136,9 +136,10 @@ else:
         gap="size-100",
     )
 
-top5_box = ui.panel(
+top5_box = ui.flex(
+    ui.heading("Top 5 Hit Picks Tonight"),
     top5_content,
-    title="Top 5 Hit Picks Tonight",
+    direction="column", gap="size-100",
 )
 
 try:
@@ -201,9 +202,10 @@ else:
         gap="size-100",
     )
 
-worst5_box = ui.panel(
+worst5_box = ui.flex(
+    ui.heading("Worst 5 Pitchers Tonight"),
     worst5_content,
-    title="Worst 5 Pitchers Tonight",
+    direction="column", gap="size-100",
 )
 
 try:
@@ -253,9 +255,10 @@ else:
         gap="size-100",
     )
 
-track_record_box = ui.panel(
+track_record_box = ui.flex(
+    ui.heading("Track Record"),
     track_record_content,
-    title="Track Record",
+    direction="column", gap="size-100",
 )
 
 # ---------- Row 2: Hindsight 20/20 ----------
@@ -356,7 +359,8 @@ HINDSIGHT_FULL_DESCRIPTION_P2 = (
     "the MLB's most popular players according to official jersey sales and zero stats."
 )
 
-hindsight_box = ui.panel(
+hindsight_box = ui.flex(
+    ui.heading("Hindsight 20/20"),
     ui.flex(
         ui.flex(
             ui.text("Pick Your Favorites, Beat The Streak"),
@@ -390,7 +394,7 @@ hindsight_box = ui.panel(
         direction="column",
         gap="size-100",
     ),
-    title="Hindsight 20/20",
+    direction="column", gap="size-100",
 )
 
 # ---------- Row 3: season analytics (rebuilt fresh here) ----------
@@ -409,7 +413,8 @@ BA_LEADERS_FULL_DESCRIPTION = (
     "full-season picture, as opposed to Who's Hot's last-10-games form."
 )
 
-season_trend_box = ui.panel(
+season_trend_box = ui.flex(
+    ui.heading("Season BA Leaders"),
     ui.flex(
         ui.flex(
             ui.text("MLB's real official batting-average leaders, with our own PAA attached."),
@@ -428,7 +433,7 @@ season_trend_box = ui.panel(
         direction="column",
         gap="size-100",
     ),
-    title="Season BA Leaders",
+    direction="column", gap="size-100",
 )
 
 league_avg_row = batting_game_logs_2026.agg_by(
@@ -454,7 +459,8 @@ WHOS_HOT_FULL_DESCRIPTION = (
     "a typical hitter right now."
 )
 
-leaderboard_box = ui.panel(
+leaderboard_box = ui.flex(
+    ui.heading("Who's Hot"),
     ui.flex(
         ui.flex(
             ui.text(f"Hitters running hottest over their last 10 games, vs. the {league_avg_paa:.3f} MLB average."),
@@ -477,7 +483,7 @@ leaderboard_box = ui.panel(
         direction="column",
         gap="size-100",
     ),
-    title="Who's Hot",
+    direction="column", gap="size-100",
 )
 
 backfit_view = backfit_daily_picks_2026.update(["Result = gwh == 1 ? `Hit` : `Miss`"]).select()
@@ -582,7 +588,8 @@ BACKFIT_FULL_DESCRIPTION = (
     f"picks, with its longest streak being {_backfit_longest} games."
 )
 
-backfit_box = ui.panel(
+backfit_box = ui.flex(
+    ui.heading("Backfit Streak"),
     ui.flex(
         ui.flex(
             ui.text(f"Right {_backfit_hit_rate:.1%} of the time this season. Longest run so far: {_backfit_longest} games."),
@@ -611,7 +618,7 @@ backfit_box = ui.panel(
         direction="column",
         gap="size-100",
     ),
-    title="Backfit Streak",
+    direction="column", gap="size-100",
 )
 
 # ---------- Row 4: Winding Up ----------
@@ -652,9 +659,10 @@ else:
         gap="size-100",
     )
 
-winding_up_box = ui.panel(
+winding_up_box = ui.flex(
+    ui.heading("Winding Up"),
     winding_up_content,
-    title="Winding Up",
+    direction="column", gap="size-100",
 )
 
 # ---------- Last updated ----------
