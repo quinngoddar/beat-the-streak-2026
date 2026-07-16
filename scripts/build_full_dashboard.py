@@ -41,6 +41,21 @@ import pandas as pd
 
 NO_GAMES_TODAY = __NO_GAMES_TODAY__
 
+# Deephaven's real brand palette (the four colors in their logo mark, per
+# deephaven.io/company/brand), used as the dashboard's accent colors
+# throughout so it reads as a Deephaven product, not a generic dark theme.
+DH_BLUE = "#3A57E1"
+DH_CYAN = "#4DCCFA"
+DH_PINK = "#F33666"
+DH_GOLD = "#FDD041"
+DH_BG = "#1e1e24"
+DH_GRID = "rgba(255, 255, 255, 0.08)"
+
+def _style_generic_bar_chart(figure):
+    figure.update_traces(marker_color=DH_CYAN)
+    figure.update_layout(plot_bgcolor=DH_BG, paper_bgcolor=DH_BG, font=dict(color="#e6e6e6"))
+    return figure
+
 # ---------- Row 1: tonight's picks ----------
 
 try:
@@ -63,6 +78,7 @@ else:
     top5_detail_chart = dx.bar(
         top5_tonight.select(), x="batter_name", y="composite_score",
         title="Top 5 tonight -- composite score (trailing form + matchup + quality metrics)",
+        unsafe_update_figure=_style_generic_bar_chart,
     )
     _team_counts = _top5_df["team"].value_counts()
     _clustered = _team_counts[_team_counts >= 2]
@@ -164,6 +180,7 @@ else:
     worst5_detail_chart = dx.bar(
         worst5_pitchers_tonight.select(), x="pitcher_name", y="paa_allowed",
         title="Worst 5 tonight -- season PAA allowed",
+        unsafe_update_figure=_style_generic_bar_chart,
     )
     _worst5_df = to_pandas(worst5_pitchers_tonight.select())
 
@@ -268,16 +285,17 @@ track_record_box = ui.flex(
 # ---------- Row 2: Hindsight 20/20 ----------
 
 def _style_hindsight_regulars_chart(figure):
+    figure.update_traces(marker_color=DH_CYAN)
     figure.update_layout(
         height=1120,
-        plot_bgcolor="#1e1e24", paper_bgcolor="#1e1e24",
+        plot_bgcolor=DH_BG, paper_bgcolor=DH_BG,
         font=dict(color="#e6e6e6", size=13),
         title=dict(font=dict(size=16)),
         margin=dict(l=80, r=40, t=70, b=60),
-        xaxis=dict(tickfont=dict(size=13), gridcolor="rgba(255, 255, 255, 0.08)"),
+        xaxis=dict(tickfont=dict(size=13), gridcolor=DH_GRID),
         yaxis=dict(
             title=dict(font=dict(size=15)), tickfont=dict(size=13),
-            gridcolor="rgba(255, 255, 255, 0.08)", automargin=True,
+            gridcolor=DH_GRID, automargin=True,
         ),
     )
     return figure
@@ -296,9 +314,9 @@ _hindsight_df["pick_2_result"] = _hindsight_df["pick_2_hit"].map({1: "Hit", 0: "
 _hindsight_final_streak = int(_hindsight_df["correct_picks_streak"].iloc[-1])
 _hindsight_final_date = _hindsight_df["game_date"].iloc[-1]
 
-CHART_BG = "#1e1e24"
-CHART_GRID = "rgba(255, 255, 255, 0.08)"
-CHART_BLUE = "#3987e5"
+CHART_BG = DH_BG
+CHART_GRID = DH_GRID
+CHART_BLUE = DH_BLUE
 
 def _style_hindsight_chart(figure):
     # Same treatment as the Backfit Streak chart: a rising streak-length area
@@ -311,7 +329,7 @@ def _style_hindsight_chart(figure):
         fill="tozeroy",
         fillgradient=dict(
             type="vertical",
-            colorscale=[[0, "rgba(57, 135, 229, 0)"], [1, "rgba(57, 135, 229, 0.45)"]],
+            colorscale=[[0, "rgba(58, 87, 225, 0)"], [1, "rgba(58, 87, 225, 0.45)"]],
         ),
         customdata=_hindsight_df[["pick_1", "pick_1_result", "pick_2", "pick_2_result"]].to_numpy(),
         hovertemplate=(
@@ -323,18 +341,18 @@ def _style_hindsight_chart(figure):
         ),
     )
     figure.add_hline(
-        y=57, line_width=1.5, line_dash="dot", line_color="#e34948",
+        y=57, line_width=1.5, line_dash="dot", line_color=DH_PINK,
         annotation_text="57 needed to win", annotation_position="bottom left",
         annotation_font_color="white", annotation_bgcolor="rgba(0,0,0,0.75)",
-        annotation_bordercolor="#e34948", annotation_borderwidth=1,
+        annotation_bordercolor=DH_PINK, annotation_borderwidth=1,
     )
     figure.add_annotation(
         x=_hindsight_final_date, y=_hindsight_final_streak,
         text=f"{_hindsight_final_streak} correct picks -- clears the 57-pick bar to win!",
-        showarrow=True, arrowhead=2, arrowcolor=CHART_BLUE, arrowwidth=1.5,
+        showarrow=True, arrowhead=2, arrowcolor=DH_GOLD, arrowwidth=1.5,
         ax=-60, ay=-40, yanchor="bottom",
-        font=dict(color="white", size=13), bgcolor="rgba(20, 20, 26, 0.92)",
-        bordercolor=CHART_BLUE, borderwidth=1, borderpad=8,
+        font=dict(color="#1e1e24", size=13), bgcolor=DH_GOLD,
+        bordercolor=DH_GOLD, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
         height=1120,
@@ -466,12 +484,14 @@ league_avg_paa = to_pandas(league_avg_row)["LeagueAvgPAA"][0]
 leaderboard_view2 = current_leaderboard_2026.sort("rank").select()
 
 def _add_league_avg_line(figure):
+    figure.update_traces(marker_color=DH_CYAN)
     figure.add_hline(
-        y=league_avg_paa, line_width=2, line_dash="dash", line_color="red",
+        y=league_avg_paa, line_width=2, line_dash="dash", line_color=DH_PINK,
         annotation_text=f"MLB avg PAA ({league_avg_paa:.3f})", annotation_position="bottom right",
         annotation_font_color="white", annotation_bgcolor="rgba(0,0,0,0.75)",
-        annotation_bordercolor="red", annotation_borderwidth=1,
+        annotation_bordercolor=DH_PINK, annotation_borderwidth=1,
     )
+    figure.update_layout(plot_bgcolor=DH_BG, paper_bgcolor=DH_BG, font=dict(color="#e6e6e6"))
     return figure
 
 WHOS_HOT_FULL_DESCRIPTION = (
@@ -510,9 +530,9 @@ _backfit_df = to_pandas(backfit_view).sort_values("game_date").reset_index(drop=
 _backfit_longest = int(_backfit_df["streak_after_pick"].max())
 _backfit_peak = _backfit_df[_backfit_df["streak_after_pick"] == _backfit_longest].iloc[-1]
 
-BACKFIT_BG = "#1e1e24"
-BACKFIT_GRID = "rgba(255, 255, 255, 0.08)"
-BACKFIT_BLUE = "#3987e5"
+BACKFIT_BG = DH_BG
+BACKFIT_GRID = DH_GRID
+BACKFIT_BLUE = DH_BLUE
 _backfit_y_max = _backfit_longest * 1.35  # headroom so the peak annotation never collides with the title
 
 def _style_backfit_chart(figure):
@@ -527,7 +547,7 @@ def _style_backfit_chart(figure):
         fill="tozeroy",
         fillgradient=dict(
             type="vertical",
-            colorscale=[[0, "rgba(57, 135, 229, 0)"], [1, "rgba(57, 135, 229, 0.45)"]],
+            colorscale=[[0, "rgba(58, 87, 225, 0)"], [1, "rgba(58, 87, 225, 0.45)"]],
         ),
         customdata=_backfit_df[["player_name", "trailing_paa", "composite_score", "Result"]].to_numpy(),
         hovertemplate=(
@@ -543,10 +563,10 @@ def _style_backfit_chart(figure):
     figure.add_annotation(
         x=_backfit_peak["game_date"], y=_backfit_longest,
         text=f"Longest run: {_backfit_longest} games ({_backfit_peak['player_name']})",
-        showarrow=True, arrowhead=2, arrowcolor=BACKFIT_BLUE, arrowwidth=1.5,
+        showarrow=True, arrowhead=2, arrowcolor=DH_GOLD, arrowwidth=1.5,
         ax=0, ay=-45, yanchor="bottom",
-        font=dict(color="white", size=13), bgcolor="rgba(20, 20, 26, 0.92)",
-        bordercolor=BACKFIT_BLUE, borderwidth=1, borderpad=8,
+        font=dict(color="#1e1e24", size=13), bgcolor=DH_GOLD,
+        bordercolor=DH_GOLD, borderwidth=1, borderpad=8,
     )
     figure.update_layout(
         height=600,
@@ -685,7 +705,18 @@ winding_up_box = ui.panel(
 _last_updated_df = to_pandas(last_updated.select())
 _last_updated_str = _last_updated_df["last_updated"][0]
 last_updated_box = ui.panel(
-    ui.text(f"Last updated: {_last_updated_str}  (run daily_refresh.py to refresh)"),
+    ui.flex(
+        ui.text(f"Last updated: {_last_updated_str}  (run daily_refresh.py to refresh)"),
+        ui.flex(
+            ui.flex(width="10px", height="10px", UNSAFE_style={"backgroundColor": DH_BLUE}),
+            ui.flex(width="10px", height="10px", UNSAFE_style={"backgroundColor": DH_CYAN}),
+            ui.flex(width="10px", height="10px", UNSAFE_style={"backgroundColor": DH_GOLD}),
+            ui.flex(width="10px", height="10px", UNSAFE_style={"backgroundColor": DH_PINK}),
+            ui.text("Powered by Deephaven"),
+            direction="row", gap="size-50", align_items="center",
+        ),
+        direction="row", justify_content="space-between", align_items="center", width="100%",
+    ),
 )
 
 # ---------- Assemble (tabbed) ----------
