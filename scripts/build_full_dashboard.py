@@ -691,10 +691,47 @@ elif len(_winding_df) == 0:
         "to identify the best power-hitting matchup. Check back later."
     )
 else:
-    winding_up_simple = winding_up.view(
-        ["rank", "team", "opponent", "park_name", "wind_speed_mph", "wind_from", "best_hr_batter"]
-    ).select()
-    _why_lines = [ui.text(f"#{row['rank']}: {row['why_text']}") for _, row in _winding_df.iterrows()]
+    _WIND_ACCENTS = [DH_PINK, DH_CYAN, DH_BLUE]
+
+    def _wind_emoji(speed):
+        if speed >= 9:
+            return "⚡⚡⚡"
+        elif speed >= 6:
+            return "⚡⚡"
+        else:
+            return "⚡"
+
+    def _wind_card(row):
+        rank = int(row["rank"])
+        accent = _WIND_ACCENTS[(rank - 1) % len(_WIND_ACCENTS)]
+        return ui.flex(
+            ui.heading(f"{_wind_emoji(row['wind_speed_mph'])} {row['park_name']}"),
+            ui.text(f"{row['team']} vs {row['opponent']} -- {row['wind_speed_mph']:.0f} mph blowing OUT ({row['wind_from']})"),
+            ui.heading(f"⚾ #{rank}: {row['best_hr_batter']}"),
+            ui.text(f"{int(row['hr'])} HR this season -- {row['hr_rate']:.1%} of at-bats"),
+            direction="column",
+            gap="size-75",
+            flex_grow=1,
+            flex_basis=0,
+            UNSAFE_style={
+                "borderLeft": f"4px solid {accent}",
+                "backgroundColor": "rgba(255, 255, 255, 0.03)",
+                "borderRadius": "6px",
+                "padding": "12px 16px",
+            },
+        )
+
+    wind_cards = ui.flex(
+        *[_wind_card(row) for _, row in _winding_df.iterrows()],
+        direction="row", gap="size-200", wrap=True,
+    )
+
+    winding_up_hr_chart = dx.bar(
+        winding_up.select(), x="best_hr_batter", y="hr",
+        title="⚾ Season home runs -- tonight's wind-boosted power threats",
+        color="hr_rate", color_continuous_scale=DH_CYAN_SCALE,
+        unsafe_update_figure=_style_generic_bar_chart,
+    )
 
     winding_up_content = ui.flex(
         ui.text(
@@ -704,10 +741,11 @@ else:
             "we don't have precise enough ballpark orientation data to safely claim more "
             "than that."
         ),
-        ui.table(winding_up_simple, show_search=False, density="compact", flex_grow=0, height="150px"),
-        ui.flex(*_why_lines, direction="column", gap="size-50"),
+        wind_cards,
+        ui.flex(winding_up_hr_chart, flex_grow=1, height="100%"),
         direction="column",
-        gap="size-100",
+        gap="size-200",
+        height="100%",
     )
 
 winding_up_box = ui.panel(

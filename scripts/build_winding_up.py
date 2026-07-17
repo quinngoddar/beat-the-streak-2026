@@ -18,7 +18,7 @@ def main():
     wind = pd.read_csv("data/wind_conditions_tonight.csv")
     blowing_out = wind[wind["classification"] == "Blowing out"].sort_values(
         "out_component_mph", ascending=False
-    ).head(TOP_N_PARKS)
+    )
 
     if len(blowing_out) == 0:
         print("No parks blowing out tonight -- writing empty Winding Up.", file=sys.stderr)
@@ -37,6 +37,9 @@ def main():
 
     rows = []
     for _, wind_row in blowing_out.iterrows():
+        if len(rows) >= TOP_N_PARKS:
+            break
+
         team = wind_row["team"]
         opponent = team_opponent.get(team)
         if opponent is None:
