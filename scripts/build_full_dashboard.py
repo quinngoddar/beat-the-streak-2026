@@ -706,14 +706,15 @@ else:
 
         return ui.flex(
             ui.heading(row["park_name"]),
+            ui.text(f"{row['team']} vs {row['opponent']}"),
             ui.flex(
-                ui.text(f"{row['team']} vs {row['opponent']} --"),
                 ui.text(
                     f"{row['wind_speed_mph']:.0f} mph blowing OUT",
-                    UNSAFE_style={"fontWeight": "bold", "color": accent},
+                    UNSAFE_style={"fontWeight": "bold", "color": accent, "fontSize": "2em"},
                 ),
-                ui.text(f"({row['wind_from']})"),
-                direction="row", wrap=True, gap="size-50",
+                ui.text(f"({row['wind_from']})", UNSAFE_style={"fontSize": "2em"}),
+                direction="row", wrap=True, gap="size-50", align_items="baseline",
+                flex_grow=0,
             ),
             ui.text(f"#{rank}: {row['best_hr_batter']}"),
             ui.dialog_trigger(
