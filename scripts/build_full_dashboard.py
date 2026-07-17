@@ -752,7 +752,7 @@ else:
     winding_up_content = ui.flex(
         ui.heading("TONIGHTS TOP 3 BALLPARKS WITH WIND BLOWING OUT"),
         wind_cards,
-        ui.flex(winding_up_hr_chart, flex_grow=0, height="220px"),
+        ui.flex(winding_up_hr_chart, flex_grow=0, height="440px"),
         direction="column",
         gap="size-200",
         height="100%",
