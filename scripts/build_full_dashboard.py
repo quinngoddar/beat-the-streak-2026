@@ -377,6 +377,10 @@ def _style_hindsight_chart(figure):
             title=dict(text="Game Date", font=dict(size=15)),
             tickfont=dict(size=13),
             gridcolor=CHART_GRID, zerolinecolor=CHART_GRID, showgrid=True,
+            # Categorical, not a true time scale -- the picks window can skip
+            # days (All-Star break, off days), which would otherwise compress
+            # that segment's slope on a real date axis and read as a kink.
+            type="category",
         ),
         yaxis=dict(
             title=dict(text="Correct Picks in a Row", font=dict(size=15)),
@@ -387,8 +391,10 @@ def _style_hindsight_chart(figure):
     )
     return figure
 
+_hindsight_chart_table = to_table(_hindsight_df)
+
 hindsight_progression_chart = dx.area(
-    hindsight_2020_26d.sort("game_date").select(), x="game_date", y="correct_picks_streak",
+    _hindsight_chart_table, x="_date_label", y="correct_picks_streak",
     title="29 Day Progression",
     color_discrete_sequence=[DH_BLUE],
     unsafe_update_figure=_style_hindsight_chart,
