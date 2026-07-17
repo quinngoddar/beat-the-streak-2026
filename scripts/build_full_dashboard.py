@@ -704,7 +704,7 @@ else:
             "we don't have precise enough ballpark orientation data to safely claim more "
             "than that."
         ),
-        ui.table(winding_up_simple, show_search=False, density="compact"),
+        ui.table(winding_up_simple, show_search=False, density="compact", flex_grow=0, height="150px"),
         ui.flex(*_why_lines, direction="column", gap="size-50"),
         direction="column",
         gap="size-100",
