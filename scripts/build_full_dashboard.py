@@ -340,7 +340,7 @@ def _style_hindsight_chart(figure):
     # and conveyed nothing. A climbing line to 58, with the real 57-pick
     # win line marked, actually shows the achievement.
     figure.update_traces(
-        line=dict(shape="spline", smoothing=0.2, width=2.75, color=CHART_BLUE),
+        line=dict(shape="linear", width=2.75, color=CHART_BLUE),
         fill="tozeroy",
         fillgradient=dict(
             type="vertical",
@@ -362,10 +362,9 @@ def _style_hindsight_chart(figure):
         annotation_bordercolor=DH_PINK, annotation_borderwidth=1,
     )
     figure.add_annotation(
-        x=_hindsight_final_date, y=_hindsight_final_streak,
+        xref="paper", yref="paper", x=0.98, y=0.95, xanchor="right", yanchor="top",
         text=f"{_hindsight_final_streak} correct picks -- clears the 57-pick bar to win!",
-        showarrow=True, arrowhead=2, arrowcolor=DH_CYAN, arrowwidth=1.5,
-        ax=-60, ay=-40, yanchor="bottom",
+        showarrow=False,
         font=dict(color="white", size=13), bgcolor="rgba(0,0,0,0.75)",
         bordercolor=DH_CYAN, borderwidth=1, borderpad=8,
     )
@@ -693,22 +692,30 @@ elif len(_winding_df) == 0:
 else:
     _WIND_ACCENTS = [DH_PINK, DH_CYAN, DH_BLUE]
 
-    def _wind_emoji(speed):
-        if speed >= 9:
-            return "⚡⚡⚡"
-        elif speed >= 6:
-            return "⚡⚡"
-        else:
-            return "⚡"
-
     def _wind_card(row):
         rank = int(row["rank"])
         accent = _WIND_ACCENTS[(rank - 1) % len(_WIND_ACCENTS)]
+
+        why_stats = [ui.text(f"{int(row['hr'])} home runs this season ({row['hr_rate']:.1%} of at-bats)")]
+        if pd.notna(row.get("ba")) and pd.notna(row.get("xba")):
+            why_stats.append(ui.text(f"Batting average: {row['ba']:.3f} (expected: {row['xba']:.3f})"))
+        if pd.notna(row.get("hard_hit_pct")):
+            why_stats.append(ui.text(f"Hard-hit rate: {row['hard_hit_pct']:.1%}"))
+        if pd.notna(row.get("sweet_spot_pct")):
+            why_stats.append(ui.text(f"Sweet-spot rate: {row['sweet_spot_pct']:.1%}"))
+
         return ui.flex(
-            ui.heading(f"{_wind_emoji(row['wind_speed_mph'])} {row['park_name']}"),
+            ui.heading(row["park_name"]),
             ui.text(f"{row['team']} vs {row['opponent']} -- {row['wind_speed_mph']:.0f} mph blowing OUT ({row['wind_from']})"),
-            ui.heading(f"⚾ #{rank}: {row['best_hr_batter']}"),
-            ui.text(f"{int(row['hr'])} HR this season -- {row['hr_rate']:.1%} of at-bats"),
+            ui.text(f"#{rank}: {row['best_hr_batter']}"),
+            ui.dialog_trigger(
+                ui.action_button("Here's why"),
+                ui.dialog(
+                    ui.heading(f"{row['best_hr_batter']} -- home run profile"),
+                    ui.content(ui.flex(*why_stats, direction="column", gap="size-100")),
+                ),
+                type="modal",
+            ),
             direction="column",
             gap="size-75",
             flex_grow=1,
@@ -728,21 +735,15 @@ else:
 
     winding_up_hr_chart = dx.bar(
         winding_up.select(), x="best_hr_batter", y="hr",
-        title="⚾ Season home runs -- tonight's wind-boosted power threats",
+        title="Season home runs -- tonight's wind-boosted power threats",
         color="hr_rate", color_continuous_scale=DH_CYAN_SCALE,
         unsafe_update_figure=_style_generic_bar_chart,
     )
 
     winding_up_content = ui.flex(
-        ui.text(
-            "Tonight's top 3 ballparks with wind blowing OUT (helping fly balls carry), "
-            "paired with whoever in that specific game has the best home run rate this "
-            "season. We only claim 'blowing out vs in' here, not a specific field side -- "
-            "we don't have precise enough ballpark orientation data to safely claim more "
-            "than that."
-        ),
+        ui.heading("TONIGHTS TOP 3 BALLPARKS WITH WIND BLOWING OUT"),
         wind_cards,
-        ui.flex(winding_up_hr_chart, flex_grow=1, height="100%"),
+        ui.flex(winding_up_hr_chart, flex_grow=0, height="220px"),
         direction="column",
         gap="size-200",
         height="100%",

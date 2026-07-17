@@ -25,6 +25,7 @@ def main():
         pd.DataFrame(columns=[
             "rank", "team", "opponent", "park_name", "wind_speed_mph", "wind_from",
             "out_component_mph", "best_hr_batter", "hr", "ab", "hr_rate", "why_text",
+            "ba", "xba", "hard_hit_pct", "sweet_spot_pct",
         ]).to_csv("data/winding_up.csv", index=False)
         return
 
@@ -34,6 +35,7 @@ def main():
 
     lineup_pool = _build_lineup_pool()
     hr_rates = pd.read_csv("data/hr_rate_stats_2026.csv").rename(columns={"batter": "batter_id"})
+    adv_metrics = pd.read_csv("data/advanced_batter_metrics_2026.csv").rename(columns={"batter": "batter_id"})
 
     rows = []
     for _, wind_row in blowing_out.iterrows():
@@ -51,6 +53,9 @@ def main():
             continue
         best = joined.sort_values("hr_rate", ascending=False).iloc[0]
 
+        adv_row = adv_metrics[adv_metrics["batter_id"] == best["batter_id"]]
+        adv_row = adv_row.iloc[0] if len(adv_row) > 0 else None
+
         why_text = (
             f"{best['batter_name']} has {int(best['hr'])} home runs this season "
             f"({best['hr_rate']:.1%} of at-bats) -- and tonight's {wind_row['wind_speed_mph']:.0f} mph "
@@ -62,10 +67,15 @@ def main():
             "out_component_mph": wind_row["out_component_mph"],
             "best_hr_batter": best["batter_name"], "hr": int(best["hr"]), "ab": int(best["ab"]),
             "hr_rate": best["hr_rate"], "why_text": why_text,
+            "ba": adv_row["ba"] if adv_row is not None else None,
+            "xba": adv_row["xba"] if adv_row is not None else None,
+            "hard_hit_pct": adv_row["hard_hit_pct"] if adv_row is not None else None,
+            "sweet_spot_pct": adv_row["sweet_spot_pct"] if adv_row is not None else None,
         })
 
     cols = ["rank", "team", "opponent", "park_name", "wind_speed_mph", "wind_from",
-            "out_component_mph", "best_hr_batter", "hr", "ab", "hr_rate", "why_text"]
+            "out_component_mph", "best_hr_batter", "hr", "ab", "hr_rate", "why_text",
+            "ba", "xba", "hard_hit_pct", "sweet_spot_pct"]
 
     if len(rows) == 0:
         print("No blowing-out park had a joinable lineup+HR-rate match tonight "
