@@ -53,6 +53,15 @@ def simulate(raw: pd.DataFrame, pool: pd.DataFrame, cutoff: pd.Timestamp) -> pd.
     window = window[window["player_name"].isin(pool["player_name"])]
     window["jersey_rank"] = window["player_name"].map(rank_map)
 
+    # A doubleheader gives a player two rows on the same game_date -- collapse
+    # to one row per player per day (credited with a hit if they got one in
+    # either game), so best_both_hit_pair can never pair a player with
+    # themselves via their own two games.
+    window = (
+        window.groupby(["game_date", "player_name"], as_index=False)
+        .agg(gwh=("gwh", "max"), jersey_rank=("jersey_rank", "first"))
+    )
+
     rows = []
     for game_date, day_df in window.groupby("game_date"):
         found = best_both_hit_pair(day_df)
