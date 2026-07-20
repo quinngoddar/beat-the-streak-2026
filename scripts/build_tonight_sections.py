@@ -16,12 +16,15 @@ we additionally require a real SEASON-TOTAL PA floor, so someone whose entire
 MLB track record so far *is* the trailing window gets excluded regardless of
 how hot their rate looks.
 """
+from datetime import date
+
 import pandas as pd
 
 from backfit_model import (
     build_trailing_stats, compute_park_factors,
     CONTACT_WEIGHT, CONTACT_QUALITY_WEIGHT, XBA_WEIGHT,
     HARD_HIT_WEIGHT, SWEET_SPOT_WEIGHT, PARK_FACTOR_WEIGHT,
+    REST_DAYS_WEIGHT, MIN_REST_DAYS_FOR_PENALTY,
 )
 
 NOT_STARTED = {"Pre-Game", "Scheduled", "Warmup"}
@@ -137,6 +140,9 @@ def _compute_composite_scores(candidates: pd.DataFrame) -> pd.DataFrame:
     )
     df["matchup_bonus"] = 0.4 * df["day_night_delta"] + 0.4 * df["platoon_delta"]
     df["park_bonus"] = PARK_FACTOR_WEIGHT * (df["park_factor"] - 1.0).fillna(0)
+    # A batter coming off 3+ days without a game measurably underperforms
+    # their own trailing rate -- see backfit_model.py for the tested reasoning.
+    df["rest_bonus"] = -REST_DAYS_WEIGHT * (df["rest_days"].fillna(1) >= MIN_REST_DAYS_FOR_PENALTY).astype(float)
 
     # prob_hit_game (not raw trailing_paa) anchors the score -- BTS only
     # needs ONE hit, so a hitter who sees more plate appearances per game has
@@ -144,7 +150,7 @@ def _compute_composite_scores(candidates: pd.DataFrame) -> pd.DataFrame:
     # backfit_model.build_trailing_stats for the full reasoning.
     df["composite_score"] = (
         df["prob_hit_game"] + df["matchup_bonus"] + df["contact_bonus"]
-        + df["quality_bonus"] + df["skill_bonus"] + df["park_bonus"]
+        + df["quality_bonus"] + df["skill_bonus"] + df["park_bonus"] + df["rest_bonus"]
     )
     return df
 
@@ -173,6 +179,9 @@ def build_top5_hitters():
 
     joined = lineups.merge(latest, on="batter_id", how="inner")
     joined["park_factor"] = joined["home_team"].map(team_abbr).map(park_factors)
+    # Days since this batter's last game, heading into tonight -- knowable
+    # in advance, same reasoning/weight as the backtest's rest_bonus.
+    joined["rest_days"] = (pd.Timestamp(date.today()) - joined["stats_as_of"]).dt.days
     candidates = joined[
         (joined["trailing_pa"] >= MIN_TRAILING_PA) & (joined["season_pa"] >= MIN_SEASON_PA)
     ].drop_duplicates(subset="batter_id")
@@ -183,10 +192,10 @@ def build_top5_hitters():
 
     out_cols = [
         "rank", "batter_id", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa",
-        "prob_hit_game", "park_factor", "season_pa", "stats_as_of", "source", "day_night",
+        "prob_hit_game", "park_factor", "rest_days", "season_pa", "stats_as_of", "source", "day_night",
         "opp_pitcher_id", "composite_score",
         "day_night_delta", "platoon_delta", "matchup_bonus", "contact_bonus", "quality_bonus",
-        "skill_bonus", "park_bonus",
+        "skill_bonus", "park_bonus", "rest_bonus",
         "season_paa", "k_pct", "contact_rate", "bacon", "xbacon", "xba", "hard_hit_pct", "sweet_spot_pct",
         "throws", "best_pitch_type", "best_pitch_paa", "best_pitch_pa", "primary_pitch_type", "primary_pitch_pct",
         "paa_day", "paa_night", "pa_day", "pa_night", "paa_vs_LHP", "paa_vs_RHP", "pa_vs_LHP", "pa_vs_RHP",

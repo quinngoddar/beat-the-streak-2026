@@ -107,6 +107,32 @@ else:
             "risk to worry about today."
         )
 
+    # Doesn't change who's picked -- rank stays purely on individual
+    # composite score. This is just a "how good is this specific pairing"
+    # readout, since real BTS requires exactly 2 picks/day and their JOINT
+    # probability (not just each one's own) is what actually matters for
+    # extending a streak.
+    if len(_top5_df) >= 2:
+        _pick1 = _top5_df[_top5_df["rank"] == 1].iloc[0]
+        _pick2 = _top5_df[_top5_df["rank"] == 2].iloc[0]
+        _pair_prob = _pick1["prob_hit_game"] * _pick2["prob_hit_game"]
+        _same_game = (
+            _pick1["team"] == _pick2["team"]
+            or _pick1["team"] == _pick2["opponent"]
+            or _pick1["opponent"] == _pick2["team"]
+        )
+        _pairing_text = (
+            f"Pairing #1 {_pick1['batter_name']} with #2 {_pick2['batter_name']}: an estimated "
+            f"{_pair_prob:.0%} chance both get a hit tonight"
+            + (
+                ", though they're in the same game, so their outcomes aren't fully independent."
+                if _same_game else
+                " -- different games, so one pick's outcome doesn't affect the other's."
+            )
+        )
+    else:
+        _pairing_text = None
+
     _predicted_count = (_top5_df["source"] == "predicted").sum()
     if _predicted_count > 0:
         _predicted_text = (
@@ -140,6 +166,7 @@ else:
         ui.table(top5_simple, show_search=False, density="compact"),
         ui.text(_predicted_text),
         ui.text(_correlated_risk_text),
+        *([ui.text(_pairing_text)] if _pairing_text else []),
         ui.dialog_trigger(
             ui.action_button("Why these picks?"),
             ui.dialog(

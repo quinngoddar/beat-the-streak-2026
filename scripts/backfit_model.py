@@ -65,10 +65,24 @@ HARD_HIT_WEIGHT = 0.05
 SWEET_SPOT_WEIGHT = 0.05
 PARK_FACTOR_WEIGHT = 0.10
 
+# A batter coming off 3+ days of rest measurably underperforms their own
+# trailing rate (real, tested effect: 1-2 days between games is normal MLB
+# rhythm and shows the best gwh rate; 3+ days -- call-ups, a rest day, a
+# missed series -- shows a real dip, spread across many dates all season,
+# not one clustered event like the All-Star break). Tried a weight sweep;
+# it plateaus at 0.04 and doesn't improve further, so no reason to push it
+# higher and risk overfitting this one season's data.
+REST_DAYS_WEIGHT = 0.04
+MIN_REST_DAYS_FOR_PENALTY = 3
+
 
 def build_trailing_stats(df: pd.DataFrame, window: int | None) -> pd.DataFrame:
     df = df.sort_values(["batter", "game_date"]).copy()
     grp = df.groupby("batter")
+    # Days since this batter's previous game -- knowable in advance (it's
+    # just "when did they last play"), so usable for both the backtest and
+    # tonight's live picks with no lookahead.
+    df["rest_days"] = grp["game_date"].diff().dt.days
     if window is None:
         df["trailing_hits"] = grp["hits"].cumsum() - df["hits"]
         df["trailing_pa"] = grp["pa"].cumsum() - df["pa"]
@@ -198,10 +212,11 @@ def compute_composite_scores(df: pd.DataFrame, league_avg: pd.Series) -> pd.Data
         + SWEET_SPOT_WEIGHT * vs_league("sweet_spot_pct")
     )
     df["park_bonus"] = PARK_FACTOR_WEIGHT * (df["park_factor"] - 1.0).fillna(0)
+    df["rest_bonus"] = -REST_DAYS_WEIGHT * (df["rest_days"].fillna(1) >= MIN_REST_DAYS_FOR_PENALTY).astype(float)
     df["composite_score"] = (
         df["prob_hit_game"]
         + df["contact_bonus"] + df["quality_bonus"] + df["skill_bonus"]
-        + df["park_bonus"]
+        + df["park_bonus"] + df["rest_bonus"]
     )
     return df
 
