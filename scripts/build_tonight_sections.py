@@ -18,7 +18,11 @@ how hot their rate looks.
 """
 import pandas as pd
 
-from backfit_model import build_trailing_stats
+from backfit_model import (
+    build_trailing_stats, compute_park_factors,
+    CONTACT_WEIGHT, CONTACT_QUALITY_WEIGHT, XBA_WEIGHT,
+    HARD_HIT_WEIGHT, SWEET_SPOT_WEIGHT, PARK_FACTOR_WEIGHT,
+)
 
 NOT_STARTED = {"Pre-Game", "Scheduled", "Warmup"}
 MIN_TRAILING_PA = 30
@@ -40,6 +44,7 @@ def _build_lineup_pool():
     tonight_opponent = probables.drop_duplicates(subset="team").set_index("team")["opponent"]
     tonight_daynight = probables.drop_duplicates(subset="team").set_index("team")["day_night"]
     tonight_opp_pitcher = probables.drop_duplicates(subset="team").set_index("team")["pitcher_id"]
+    tonight_is_home = probables.drop_duplicates(subset="team").set_index("team")["is_home"]
 
     teams_confirmed = set(confirmed["team"].unique())
     teams_tonight = set(probables["team"].unique())
@@ -54,14 +59,19 @@ def _build_lineup_pool():
     if len(predicted):
         predicted["opponent"] = predicted["team"].map(tonight_opponent)
         predicted["day_night"] = predicted["team"].map(tonight_daynight)
+        # is_home in predicted_lineups.csv reflects that team's MOST RECENT
+        # past game, not tonight's -- override with tonight's actual venue,
+        # same reasoning as the opponent/day_night overrides above.
+        predicted["is_home"] = predicted["team"].map(tonight_is_home)
         predicted["source"] = "predicted"
         predicted["status"] = "Predicted"
 
-    combined_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "source", "day_night"]
+    combined_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "source", "day_night", "is_home"]
     pool = pd.concat([confirmed[combined_cols], predicted.reindex(columns=combined_cols)], ignore_index=True)
     # opposing starter's pitcher_id -- the team's opponent is who they're
     # facing, so look up that opponent's probable pitcher
     pool["opp_pitcher_id"] = pool["opponent"].map(tonight_opp_pitcher)
+    pool["home_team"] = pool["team"].where(pool["is_home"], pool["opponent"])
     return pool
 
 
@@ -114,13 +124,27 @@ def _compute_composite_scores(candidates: pd.DataFrame) -> pd.DataFrame:
     def vs_league(col):
         return (df[col] - league_avg[col]).fillna(0)
 
-    df["contact_bonus"] = 0.15 * vs_league("contact_rate")
-    df["quality_bonus"] = 0.15 * vs_league("bacon") + 0.15 * vs_league("xbacon")
-    df["skill_bonus"] = 0.10 * vs_league("xba") + 0.05 * vs_league("hard_hit_pct") + 0.05 * vs_league("sweet_spot_pct")
+    df["contact_bonus"] = CONTACT_WEIGHT * vs_league("contact_rate")
+    # BACON and xBACON both measure quality of contact and track each other
+    # closely -- averaging them here is equivalent to backfit_model's blended
+    # contact_quality metric (vs_league is linear), same fix, same reasoning:
+    # carrying them as two separate weighted terms double-counted one signal.
+    df["quality_bonus"] = CONTACT_QUALITY_WEIGHT * (vs_league("bacon") + vs_league("xbacon")) / 2
+    df["skill_bonus"] = (
+        XBA_WEIGHT * vs_league("xba")
+        + HARD_HIT_WEIGHT * vs_league("hard_hit_pct")
+        + SWEET_SPOT_WEIGHT * vs_league("sweet_spot_pct")
+    )
     df["matchup_bonus"] = 0.4 * df["day_night_delta"] + 0.4 * df["platoon_delta"]
+    df["park_bonus"] = PARK_FACTOR_WEIGHT * (df["park_factor"] - 1.0).fillna(0)
 
+    # prob_hit_game (not raw trailing_paa) anchors the score -- BTS only
+    # needs ONE hit, so a hitter who sees more plate appearances per game has
+    # more chances at that one hit even at an identical per-PA rate. See
+    # backfit_model.build_trailing_stats for the full reasoning.
     df["composite_score"] = (
-        df["trailing_paa"] + df["matchup_bonus"] + df["contact_bonus"] + df["quality_bonus"] + df["skill_bonus"]
+        df["prob_hit_game"] + df["matchup_bonus"] + df["contact_bonus"]
+        + df["quality_bonus"] + df["skill_bonus"] + df["park_bonus"]
     )
     return df
 
@@ -132,17 +156,23 @@ def build_top5_hitters():
     lineups = _build_lineup_pool()
 
     raw = pd.read_csv("data/batting_game_logs_2026.csv", parse_dates=["game_date"])
+    park_factors = compute_park_factors(raw)
+    # park_factors is keyed by Statcast's team abbreviation (e.g. "NYY"), but
+    # tonight's schedule/lineups use full team names (e.g. "New York
+    # Yankees") -- translate before the lookup.
+    team_abbr = pd.read_csv("data/team_abbreviations.csv").set_index("team")["abbreviation"]
 
     season_pa = raw.groupby("batter")["pa"].sum().rename("season_pa")
 
     trailing = build_trailing_stats(raw, WINDOW)
     latest = trailing.sort_values(["batter", "game_date"]).groupby("batter").tail(1)
-    latest = latest[["batter", "trailing_paa", "trailing_pa", "game_date"]].rename(
+    latest = latest[["batter", "trailing_paa", "trailing_pa", "prob_hit_game", "game_date"]].rename(
         columns={"batter": "batter_id", "game_date": "stats_as_of"}
     )
     latest = latest.merge(season_pa.rename_axis("batter_id"), on="batter_id", how="left")
 
     joined = lineups.merge(latest, on="batter_id", how="inner")
+    joined["park_factor"] = joined["home_team"].map(team_abbr).map(park_factors)
     candidates = joined[
         (joined["trailing_pa"] >= MIN_TRAILING_PA) & (joined["season_pa"] >= MIN_SEASON_PA)
     ].drop_duplicates(subset="batter_id")
@@ -153,8 +183,10 @@ def build_top5_hitters():
 
     out_cols = [
         "rank", "batter_id", "batter_name", "team", "opponent", "trailing_paa", "trailing_pa",
-        "season_pa", "stats_as_of", "source", "day_night", "opp_pitcher_id", "composite_score",
-        "day_night_delta", "platoon_delta", "matchup_bonus", "contact_bonus", "quality_bonus", "skill_bonus",
+        "prob_hit_game", "park_factor", "season_pa", "stats_as_of", "source", "day_night",
+        "opp_pitcher_id", "composite_score",
+        "day_night_delta", "platoon_delta", "matchup_bonus", "contact_bonus", "quality_bonus",
+        "skill_bonus", "park_bonus",
         "season_paa", "k_pct", "contact_rate", "bacon", "xbacon", "xba", "hard_hit_pct", "sweet_spot_pct",
         "throws", "best_pitch_type", "best_pitch_paa", "best_pitch_pa", "primary_pitch_type", "primary_pitch_pct",
         "paa_day", "paa_night", "pa_day", "pa_night", "paa_vs_LHP", "paa_vs_RHP", "pa_vs_LHP", "pa_vs_RHP",

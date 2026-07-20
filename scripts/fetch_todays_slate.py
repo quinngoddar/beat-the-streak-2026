@@ -35,8 +35,8 @@ def parse_slate(schedule: dict, game_date: str | None = None):
     `date` field; normally each entry's own date is used, which is what makes
     range queries (for building predicted lineups from recent games) work."""
     batters, pitchers = [], []
-    batter_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "position", "day_night"]
-    pitcher_cols = ["game_pk", "game_date", "status", "team", "opponent", "pitcher_id", "pitcher_name", "day_night"]
+    batter_cols = ["game_pk", "game_date", "status", "team", "opponent", "batter_id", "batter_name", "position", "day_night", "is_home"]
+    pitcher_cols = ["game_pk", "game_date", "status", "team", "opponent", "pitcher_id", "pitcher_name", "day_night", "is_home"]
 
     dates = schedule.get("dates", [])
     if not dates:
@@ -52,12 +52,15 @@ def parse_slate(schedule: dict, game_date: str | None = None):
                 team = game["teams"][side]["team"]["name"]
                 opponent = game["teams"]["away" if side == "home" else "home"]["team"]["name"]
 
+                is_home = side == "home"
+
                 pp = game["teams"][side].get("probablePitcher")
                 if pp:
                     pitchers.append({
                         "game_pk": game_pk, "game_date": entry_date, "status": status,
                         "team": team, "opponent": opponent,
                         "pitcher_id": pp["id"], "pitcher_name": pp["fullName"], "day_night": day_night,
+                        "is_home": is_home,
                     })
 
                 lineup_key = f"{side}Players"
@@ -67,7 +70,7 @@ def parse_slate(schedule: dict, game_date: str | None = None):
                         "team": team, "opponent": opponent,
                         "batter_id": player["id"], "batter_name": player["fullName"],
                         "position": player.get("primaryPosition", {}).get("abbreviation", ""),
-                        "day_night": day_night,
+                        "day_night": day_night, "is_home": is_home,
                     })
 
     return pd.DataFrame(batters, columns=batter_cols), pd.DataFrame(pitchers, columns=pitcher_cols)

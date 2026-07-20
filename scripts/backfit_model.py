@@ -4,8 +4,9 @@ ryan112358/beat-the-streak's backtesting-framework approach.
 
 Pick rule: each day, among players who played that day, pick whoever has the
 best COMPOSITE score -- the same criteria the live "Top 5 tonight" picks use:
-trailing PAA anchored by real Baseball Savant quality-of-contact metrics
-(xBA, BACON/xBACON, strikeout rate, hard-hit%, sweet-spot%), all computed on
+a probability-of-getting-a-hit anchor (not a raw rate -- see prob_hit_game
+below) plus real Baseball Savant quality-of-contact metrics (xBA, blended
+contact-quality, hard-hit%, sweet-spot%) and a park factor -- all computed on
 a rolling trailing-10-game basis using ONLY games strictly before that day
 (min 20 trailing PA), so no pick ever uses information from the future.
 
@@ -14,15 +15,24 @@ also adds day/night and platoon deltas against that specific night's actual
 opposing pitcher. Reconstructing who started every game for every team all
 season (and their handedness) just to backtest that one piece isn't worth
 the engineering for a retroactive "what would this have looked like"
-exercise -- so the backfit uses trailing PAA + the four quality-of-contact
-bonuses only (contact rate, BACON/xBACON, xBA, hard-hit%, sweet-spot%). This
-is still a genuine backtest for everything it does include: each day's pick
-only uses data known strictly before that day.
+exercise -- so the backfit skips those two. Everything else it does include
+is a genuine backtest: each day's pick only uses data known strictly before
+that day, with one named exception (park factor -- see compute_park_factors).
+
+Tried and cut: a "faces a tired starter or the bullpen" signal, using
+Statcast's n_thruorder_pitcher (3rd+ time seeing the same pitcher in a game).
+Theoretically sound, but per-game samples of this are tiny (median 0, max 3
+PAs/game) -- even rolled over a 10-game trailing window and gated behind a
+minimum-sample floor, it measurably HURT this backtest's hit rate (an
+ablation test dropped accuracy by several points whenever it was included,
+in every weight/gate combination tried). Removed rather than kept at a
+token weight -- confirmed evidence it hurts real pick quality here, not
+just a hunch.
 
 This is still "backfitting" in spirit -- past performance and quality
-metrics, no forecasting signal (matchup, pitcher, park, weather) -- which is
-exactly the caveat the assignment asks us to surface: fitting history is not
-the same as predicting the future.
+metrics, no forecasting signal (a specific night's matchup or weather) --
+which is exactly the caveat the assignment asks us to surface: fitting
+history is not the same as predicting the future.
 """
 from datetime import date, timedelta
 
@@ -42,12 +52,18 @@ SWEET_SPOT_MIN_DEG, SWEET_SPOT_MAX_DEG = 8, 32
 # minus the two matchup-context bonuses (day/night delta, platoon delta)
 # that require knowing that day's actual opposing starter -- not
 # reconstructable here without pulling season-long probable-starter history.
+#
+# BACON and xBACON (separate 0.15 each in the original version) were nearly
+# always moving together -- both measure quality of contact once you've made
+# contact -- so carrying them as two separate weighted terms was double-
+# counting one signal, not adding a second one. Merged into one
+# CONTACT_QUALITY_WEIGHT term at their combined weight instead.
 CONTACT_WEIGHT = 0.15
-BACON_WEIGHT = 0.15
-XBACON_WEIGHT = 0.15
+CONTACT_QUALITY_WEIGHT = 0.30
 XBA_WEIGHT = 0.10
 HARD_HIT_WEIGHT = 0.05
 SWEET_SPOT_WEIGHT = 0.05
+PARK_FACTOR_WEIGHT = 0.10
 
 
 def build_trailing_stats(df: pd.DataFrame, window: int | None) -> pd.DataFrame:
@@ -56,13 +72,25 @@ def build_trailing_stats(df: pd.DataFrame, window: int | None) -> pd.DataFrame:
     if window is None:
         df["trailing_hits"] = grp["hits"].cumsum() - df["hits"]
         df["trailing_pa"] = grp["pa"].cumsum() - df["pa"]
+        df["trailing_games"] = grp.cumcount()
     else:
         # shift(1) excludes the current game, then roll over the prior `window` games
         shifted_hits = grp["hits"].shift(1)
         shifted_pa = grp["pa"].shift(1)
         df["trailing_hits"] = shifted_hits.groupby(df["batter"]).rolling(window, min_periods=1).sum().reset_index(level=0, drop=True)
         df["trailing_pa"] = shifted_pa.groupby(df["batter"]).rolling(window, min_periods=1).sum().reset_index(level=0, drop=True)
+        df["trailing_games"] = shifted_pa.groupby(df["batter"]).rolling(window, min_periods=1).count().reset_index(level=0, drop=True)
     df["trailing_paa"] = df["trailing_hits"] / df["trailing_pa"]
+
+    # BTS only needs ONE hit a game -- a batter with the same PAA but more
+    # plate appearances per game (a leadoff/top-of-order hitter, effectively)
+    # has more chances at that one hit, so ranking by rate alone undersells
+    # them. This is a legitimate replacement for "lineup slot" as a signal:
+    # we don't have actual batting-order data, but average trailing PA/game
+    # captures the same real effect (more trips to the plate) directly from
+    # data we already have, without needing to reconstruct lineup position.
+    df["trailing_pa_per_game"] = df["trailing_pa"] / df["trailing_games"]
+    df["prob_hit_game"] = 1 - (1 - df["trailing_paa"]).clip(lower=0, upper=1) ** df["trailing_pa_per_game"].fillna(0)
     return df
 
 
@@ -123,30 +151,58 @@ def build_trailing_advanced_stats(per_game: pd.DataFrame, window: int) -> pd.Dat
     per_game["xba"] = per_game["trail_xba_sum"] / per_game["trail_ab"]
     per_game["k_pct"] = per_game["trail_strikeouts"] / per_game["trail_full_pa"]
     per_game["contact_rate"] = 1 - per_game["k_pct"]
-    per_game["bacon"] = per_game["trail_contact_hits"] / per_game["trail_contact_pa"]
-    per_game["xbacon"] = per_game["trail_xbacon_sum"] / per_game["trail_contact_pa"]
+    # BACON and xBACON both measure quality of contact once you've made
+    # contact and track each other closely -- blended into one rate instead
+    # of two separately-weighted (and largely redundant) terms.
+    per_game["contact_quality"] = (
+        per_game["trail_contact_hits"] + per_game["trail_xbacon_sum"]
+    ) / (2 * per_game["trail_contact_pa"])
     per_game["hard_hit_pct"] = per_game["trail_hard_hit"] / per_game["trail_contact_pa"]
     per_game["sweet_spot_pct"] = per_game["trail_sweet_spot"] / per_game["trail_contact_pa"]
 
     return per_game[[
         "batter", "game_date", "xba", "k_pct", "contact_rate",
-        "bacon", "xbacon", "hard_hit_pct", "sweet_spot_pct",
+        "contact_quality", "hard_hit_pct", "sweet_spot_pct",
     ]]
 
 
+def compute_park_factors(raw: pd.DataFrame) -> pd.Series:
+    """Season-long per-park batting-average factor relative to league
+    average, indexed by home_team. A park's dimensions/altitude/foul
+    territory are a structural property of the ballpark, not a trailing
+    stat -- like real-world published park factors, this deliberately uses
+    the full season rather than a no-lookahead trailing window, since "Coors
+    Field boosts offense" is true regardless of which specific day you're
+    picking for. This is the one named exception to "no future information"
+    in this module."""
+    league_ba = raw["hits"].sum() / raw["ab"].sum()
+    park = raw.groupby("home_team").agg(hits=("hits", "sum"), ab=("ab", "sum"))
+    return (park["hits"] / park["ab"]) / league_ba
+
+
 def compute_composite_scores(df: pd.DataFrame, league_avg: pd.Series) -> pd.DataFrame:
+    """Expects df to already carry prob_hit_game (from build_trailing_stats),
+    the trailing quality-of-contact columns (from build_trailing_advanced_stats),
+    and a `park_factor` column (caller resolves home_team -> park factor via
+    compute_park_factors before calling, since that lookup is the same for
+    every row of a given game and doesn't belong in a per-batter function)."""
     def vs_league(col):
         return (df[col] - league_avg[col]).fillna(0)
 
     df = df.copy()
     df["contact_bonus"] = CONTACT_WEIGHT * vs_league("contact_rate")
-    df["quality_bonus"] = BACON_WEIGHT * vs_league("bacon") + XBACON_WEIGHT * vs_league("xbacon")
+    df["quality_bonus"] = CONTACT_QUALITY_WEIGHT * vs_league("contact_quality")
     df["skill_bonus"] = (
         XBA_WEIGHT * vs_league("xba")
         + HARD_HIT_WEIGHT * vs_league("hard_hit_pct")
         + SWEET_SPOT_WEIGHT * vs_league("sweet_spot_pct")
     )
-    df["composite_score"] = df["trailing_paa"] + df["contact_bonus"] + df["quality_bonus"] + df["skill_bonus"]
+    df["park_bonus"] = PARK_FACTOR_WEIGHT * (df["park_factor"] - 1.0).fillna(0)
+    df["composite_score"] = (
+        df["prob_hit_game"]
+        + df["contact_bonus"] + df["quality_bonus"] + df["skill_bonus"]
+        + df["park_bonus"]
+    )
     return df
 
 
@@ -196,6 +252,25 @@ def find_top_streaks(picks: pd.DataFrame, top_n: int = 5) -> pd.DataFrame:
     return result[["rank", "start_date", "end_date", "length", "players"]]
 
 
+def score_all_batters(raw: pd.DataFrame, pitches: pd.DataFrame, league_avg: pd.Series) -> pd.DataFrame:
+    """The full no-lookahead scoring pipeline, shared by the backfit
+    simulation and any other tool (e.g. hindsight_composite_check.py) that
+    wants the real composite score instead of reimplementing the wiring."""
+    league_avg = league_avg.copy()
+    # contact_quality blends the old bacon/xbacon pair -- their league
+    # averages already exist in the CSV, so blend those the same way.
+    league_avg["contact_quality"] = (league_avg["bacon"] + league_avg["xbacon"]) / 2
+    park_factors = compute_park_factors(raw)
+
+    df = build_trailing_stats(raw, WINDOW)
+    df["park_factor"] = df["home_team"].map(park_factors)
+
+    per_game_adv = _per_game_advanced_components(pitches)
+    trailing_adv = build_trailing_advanced_stats(per_game_adv, WINDOW)
+    df = df.merge(trailing_adv, on=["batter", "game_date"], how="left")
+    return compute_composite_scores(df, league_avg)
+
+
 def main():
     raw = pd.read_csv(CSV_PATH, parse_dates=["game_date"])
     league_avg = pd.read_csv(LEAGUE_AVG_CSV).set_index("metric")["league_avg"]
@@ -204,12 +279,7 @@ def main():
     pitches = fetch_statcast(end_dt)  # pybaseball caches this on disk -- no new network cost
 
     print(f"Building composite-score backfit picks (trailing {WINDOW}-game window)...")
-    df = build_trailing_stats(raw, WINDOW)
-
-    per_game_adv = _per_game_advanced_components(pitches)
-    trailing_adv = build_trailing_advanced_stats(per_game_adv, WINDOW)
-    df = df.merge(trailing_adv, on=["batter", "game_date"], how="left")
-    df = compute_composite_scores(df, league_avg)
+    df = score_all_batters(raw, pitches, league_avg)
 
     picks = pick_daily_players(df)
     picks = simulate_streak(picks)

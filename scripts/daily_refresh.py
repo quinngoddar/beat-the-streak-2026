@@ -23,6 +23,7 @@ VENV_PY = sys.executable
 ALWAYS_LOAD = set()
 
 PIPELINE_STEPS = [
+    "fetch_team_abbreviations.py",
     "fetch_2026_batting_logs.py",
     "fetch_official_ba_leaders.py",
     "fetch_pitcher_season_stats.py",
