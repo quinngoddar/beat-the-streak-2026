@@ -24,7 +24,7 @@ def main():
         print("No parks blowing out tonight -- writing empty Winding Up.", file=sys.stderr)
         pd.DataFrame(columns=[
             "rank", "team", "opponent", "park_name", "wind_speed_mph", "wind_from",
-            "out_component_mph", "best_hr_batter", "hr", "ab", "hr_rate", "why_text",
+            "out_component_mph", "best_hr_batter", "batter_id", "hr", "ab", "hr_rate", "why_text",
             "ba", "xba", "hard_hit_pct", "sweet_spot_pct",
         ]).to_csv("data/winding_up.csv", index=False)
         return
@@ -65,7 +65,8 @@ def main():
             "team": team, "opponent": opponent, "park_name": wind_row["park_name"],
             "wind_speed_mph": wind_row["wind_speed_mph"], "wind_from": wind_row["wind_from"],
             "out_component_mph": wind_row["out_component_mph"],
-            "best_hr_batter": best["batter_name"], "hr": int(best["hr"]), "ab": int(best["ab"]),
+            "best_hr_batter": best["batter_name"], "batter_id": int(best["batter_id"]),
+            "hr": int(best["hr"]), "ab": int(best["ab"]),
             "hr_rate": best["hr_rate"], "why_text": why_text,
             "ba": adv_row["ba"] if adv_row is not None else None,
             "xba": adv_row["xba"] if adv_row is not None else None,
@@ -74,7 +75,7 @@ def main():
         })
 
     cols = ["rank", "team", "opponent", "park_name", "wind_speed_mph", "wind_from",
-            "out_component_mph", "best_hr_batter", "hr", "ab", "hr_rate", "why_text",
+            "out_component_mph", "best_hr_batter", "batter_id", "hr", "ab", "hr_rate", "why_text",
             "ba", "xba", "hard_hit_pct", "sweet_spot_pct"]
 
     if len(rows) == 0:

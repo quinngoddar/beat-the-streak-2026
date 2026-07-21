@@ -42,6 +42,8 @@ PIPELINE_STEPS = [
     "score_pick_history.py",
     "fetch_wind_data.py",
     "build_winding_up.py",
+    "log_wind_picks.py",
+    "score_wind_pick_history.py",
 ]
 
 LOAD_STEPS = [
@@ -59,6 +61,7 @@ LOAD_STEPS = [
     ("data/pick_track_record.csv", "pick_track_record"),
     ("data/hr_rate_stats_2026.csv", "hr_rate_stats_2026"),
     ("data/winding_up.csv", "winding_up"),
+    ("data/wind_pick_track_record.csv", "wind_pick_track_record"),
     ("data/batter_savant_splits_2026.csv", "batter_savant_splits_2026"),
     ("data/pitcher_profiles_2026.csv", "pitcher_profiles_2026"),
     ("data/advanced_batter_metrics_2026.csv", "advanced_batter_metrics_2026"),

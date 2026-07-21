@@ -711,6 +711,62 @@ try:
 except Exception:
     _winding_df = pd.DataFrame()
 
+try:
+    _wind_track_df = to_pandas(wind_pick_track_record.select())
+except Exception:
+    _wind_track_df = None
+
+_wind_resolved = (
+    _wind_track_df[_wind_track_df["result"] != "Did not play"]
+    if _wind_track_df is not None and len(_wind_track_df) else pd.DataFrame()
+)
+
+if len(_wind_resolved) == 0:
+    wind_track_record_content = ui.text(
+        "Tracking started today -- picks get scored against real results the day "
+        "after they're made, so check back tomorrow to see the first results."
+    )
+else:
+    _wind_rank1 = _wind_resolved[_wind_resolved["rank"] == 1]
+    _wind_rank1_hits = int(_wind_rank1["hit_hr"].sum())
+    _wind_rank1_total = len(_wind_rank1)
+    _wind_overall_hits = int(_wind_resolved["hit_hr"].sum())
+    _wind_overall_total = len(_wind_resolved)
+    _wind_nights = _wind_resolved["pick_date"].nunique()
+
+    _wind_summary_text = (
+        f"Our #1 wind-boosted pick has gone deep in {_wind_rank1_hits} of {_wind_rank1_total} "
+        f"resolved nights ({_wind_rank1_hits / _wind_rank1_total:.0%}). All 3 picks combined: "
+        f"{_wind_overall_hits} of {_wind_overall_total} ({_wind_overall_hits / _wind_overall_total:.0%}) "
+        f"across {_wind_nights} night(s) tracked so far. Scratched/did-not-play picks are excluded, "
+        f"not counted as misses."
+    )
+    _wind_history_df = _wind_resolved.copy().sort_values("pick_date", ascending=False)
+    _wind_history_df["_date_label"] = pd.to_datetime(_wind_history_df["pick_date"]).dt.strftime("%b %-d")
+
+    def _wind_track_day_line(date_label, day_df):
+        parts = []
+        for _, row in day_df.sort_values("rank").iterrows():
+            mark = "✅" if row["hit_hr"] == 1 else "❌"
+            parts.append(f"#{row['rank']} {row['best_hr_batter']} {mark}")
+        return f"{date_label}:  " + "   ".join(parts)
+
+    wind_track_record_day_list = ui.flex(
+        *[
+            ui.text(_wind_track_day_line(date_label, day_df))
+            for date_label, day_df in _wind_history_df.groupby("_date_label", sort=False)
+        ],
+        direction="column",
+        gap="size-50",
+    )
+
+    wind_track_record_content = ui.flex(
+        ui.text(_wind_summary_text),
+        wind_track_record_day_list,
+        direction="column",
+        gap="size-100",
+    )
+
 if NO_GAMES_TODAY:
     winding_up_content = ui.flex(
         ui.heading("NO GAMES TODAY"),
@@ -786,6 +842,8 @@ else:
         ui.heading("TONIGHTS TOP 3 BALLPARKS WITH WIND BLOWING OUT"),
         wind_cards,
         ui.flex(winding_up_hr_chart, flex_grow=0, height="440px"),
+        ui.heading("Wind Pick Track Record"),
+        wind_track_record_content,
         direction="column",
         gap="size-200",
         height="100%",
