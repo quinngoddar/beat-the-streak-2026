@@ -744,12 +744,19 @@ if "_kalshi_live_raw" not in globals():
     import json
     import datetime
     import urllib.request
+    from zoneinfo import ZoneInfo
     from deephaven import DynamicTableWriter
     import deephaven.dtypes as dht
+
+    # The container's system clock is UTC -- writing datetime.now() straight
+    # to the display column made a genuinely-ticking table look frozen 5
+    # hours in the past. Stamp Central time explicitly instead.
+    _CENTRAL = ZoneInfo("America/Chicago")
 
     _kalshi_col_defs = {
         "BatterId": dht.int64, "PlayerName": dht.string, "KalshiPrice": dht.double,
         "AmericanOdds": dht.string, "Payout10": dht.double, "LastUpdated": dht.string,
+        "LastUpdatedEpoch": dht.long,
     }
     _kalshi_live_writer = DynamicTableWriter(_kalshi_col_defs)
     _kalshi_live_raw = _kalshi_live_writer.table
@@ -767,7 +774,9 @@ if "_kalshi_live_raw" not in globals():
                     with urllib.request.urlopen(req, timeout=15) as resp:
                         _data = json.loads(resp.read().decode())
                     _markets = _data.get("markets", [])
-                    _now_str = datetime.datetime.now().strftime("%H:%M:%S")
+                    _now = datetime.datetime.now(_CENTRAL)
+                    _now_str = _now.strftime("%H:%M:%S")
+                    _now_epoch = int(_now.timestamp())
                     for _batter_id, _player_name in targets:
                         _target_title = f"{_player_name}: 1+ home runs?"
                         _match = next((m for m in _markets if m["title"] == _target_title), None)
@@ -780,7 +789,8 @@ if "_kalshi_live_raw" not in globals():
                                     else f"-{round(100 * _price / (1 - _price))}"
                                 )
                                 _kalshi_live_writer.write_row(
-                                    _batter_id, _player_name, _price, _american, _payout, _now_str,
+                                    _batter_id, _player_name, _price, _american, _payout,
+                                    _now_str, _now_epoch,
                                 )
             except Exception as _poll_err:
                 print(f"Kalshi live poll error: {_poll_err}")
@@ -789,7 +799,16 @@ if "_kalshi_live_raw" not in globals():
     threading.Thread(target=_kalshi_poll_loop, daemon=True).start()
     globals()["_kalshi_live_raw"] = _kalshi_live_raw
 
-kalshi_live_odds = globals()["_kalshi_live_raw"].last_by(["BatterId"])
+# now() (unlike a plain timestamp column) is a Deephaven "special" function --
+# the engine re-evaluates any formula that calls it on every update cycle even
+# when no new row has arrived, so Status keeps ticking live off the passage of
+# time alone. A player whose game has ended stops matching a Kalshi market
+# (it moves off "status=open"), so its row simply stops getting rewritten --
+# without this, that reads as "broken" instead of "market closed."
+kalshi_live_odds = globals()["_kalshi_live_raw"].last_by(["BatterId"]).update_view([
+    "SecondsSinceUpdate = now().getEpochSecond() - LastUpdatedEpoch",
+    "Status = SecondsSinceUpdate < 90 ? `LIVE` : `MARKET CLOSED`",
+])
 if len(_winding_df) > 0:
     _tonight_ids_str = ", ".join(str(int(x)) for x in _winding_df["batter_id"].tolist())
     kalshi_live_odds = kalshi_live_odds.where(f"BatterId in {_tonight_ids_str}")
@@ -990,7 +1009,9 @@ else:
             "Ticking straight from Deephaven's engine -- a background thread in the "
             "Deephaven server polls Kalshi every 30 seconds and writes new rows into "
             "a live table; last_by() keeps it collapsed to each player's latest price. "
-            "No dashboard refresh needed -- watch the cells update in place."
+            "LastUpdated is Central time. Status flips to MARKET CLOSED on its own, "
+            "with no new data written, once a player's game ends and Kalshi closes "
+            "that market -- Deephaven recomputes it every cycle just from the clock."
         ),
         ui.table(kalshi_live_odds, show_search=False, density="compact"),
         direction="column", gap="size-100",
