@@ -711,10 +711,68 @@ try:
 except Exception:
     _winding_df = pd.DataFrame()
 
+if len(_winding_df) > 0:
+    try:
+        _wind_odds_df = to_pandas(wind_kalshi_odds.select())
+        _winding_df = _winding_df.merge(
+            _wind_odds_df[["batter_id", "kalshi_price", "market_found"]], on="batter_id", how="left",
+        )
+    except Exception:
+        _winding_df["kalshi_price"] = None
+        _winding_df["market_found"] = False
+
 try:
     _wind_track_df = to_pandas(wind_pick_track_record.select())
 except Exception:
     _wind_track_df = None
+
+_wind_bets = (
+    _wind_track_df[_wind_track_df["bet_placed"] == True]  # noqa: E712 (pandas bool column, not a Python bool)
+    if _wind_track_df is not None and len(_wind_track_df) else pd.DataFrame()
+)
+
+if len(_wind_bets) == 0:
+    wind_bets_content = ui.text(
+        "No settled bets yet -- Kalshi odds get logged each night and settled the next day "
+        "once that night's games are final, so check back tomorrow."
+    )
+else:
+    _wind_total_profit = _wind_bets["profit"].sum()
+    _wind_bet_count = len(_wind_bets)
+    _wind_win_count = int((_wind_bets["hit_hr"] == 1).sum())
+    _wind_skipped = len(_wind_track_df[_wind_track_df["result"] != "Did not play"]) - _wind_bet_count
+
+    _wind_bets_summary_text = (
+        f"Simulated $10 straight bet on every pick with a Kalshi market: "
+        f"{_wind_win_count} of {_wind_bet_count} won, for a total profit of ${_wind_total_profit:+.2f} "
+        f"so far. {_wind_skipped} resolved pick(s) had no Kalshi market that night and are excluded "
+        f"from this total (not counted as a loss)."
+    )
+    _wind_bets_history_df = _wind_bets.copy().sort_values("pick_date", ascending=False)
+    _wind_bets_history_df["_date_label"] = pd.to_datetime(_wind_bets_history_df["pick_date"]).dt.strftime("%b %-d")
+
+    def _wind_bet_day_line(date_label, day_df):
+        parts = []
+        for _, row in day_df.sort_values("rank").iterrows():
+            mark = "✅" if row["hit_hr"] == 1 else "❌"
+            parts.append(f"#{row['rank']} {row['best_hr_batter']} {mark} ({row['profit']:+.2f})")
+        return f"{date_label}:  " + "   ".join(parts)
+
+    wind_bets_day_list = ui.flex(
+        *[
+            ui.text(_wind_bet_day_line(date_label, day_df))
+            for date_label, day_df in _wind_bets_history_df.groupby("_date_label", sort=False)
+        ],
+        direction="column",
+        gap="size-50",
+    )
+
+    wind_bets_content = ui.flex(
+        ui.text(_wind_bets_summary_text),
+        wind_bets_day_list,
+        direction="column",
+        gap="size-100",
+    )
 
 _wind_resolved = (
     _wind_track_df[_wind_track_df["result"] != "Did not play"]
@@ -793,6 +851,16 @@ else:
         if pd.notna(row.get("sweet_spot_pct")):
             why_stats.append(ui.text(f"Sweet-spot rate: {row['sweet_spot_pct']:.1%}"))
 
+        if row.get("market_found"):
+            price = row["kalshi_price"]
+            payout = 10.0 / price
+            odds_line = ui.text(
+                f"Kalshi: {price:.0%} implied -- $10 bet pays ${payout:.2f}",
+                UNSAFE_style={"fontWeight": "bold", "color": accent},
+            )
+        else:
+            odds_line = ui.text("No live Kalshi market for this player tonight")
+
         return ui.flex(
             ui.heading(row["park_name"]),
             ui.text(f"{row['team']} vs {row['opponent']}"),
@@ -806,6 +874,7 @@ else:
                 flex_grow=0,
             ),
             ui.text(f"#{rank}: {row['best_hr_batter']}"),
+            odds_line,
             ui.dialog_trigger(
                 ui.action_button("Here's why"),
                 ui.dialog(
@@ -844,6 +913,8 @@ else:
         ui.flex(winding_up_hr_chart, flex_grow=0, height="440px"),
         ui.heading("Wind Pick Track Record"),
         wind_track_record_content,
+        ui.heading("Simulated $10 Bets (live Kalshi odds)"),
+        wind_bets_content,
         direction="column",
         gap="size-200",
         height="100%",

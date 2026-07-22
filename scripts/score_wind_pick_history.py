@@ -10,6 +10,12 @@ from the same cached Statcast pull fetch_hr_rate_stats.py already uses for
 season HR totals -- same source, just grouped by game instead of by
 season, and reused here at no extra network cost (pybaseball caches it on
 disk).
+
+Also settles a simulated $BET_SIZE straight bet against the Kalshi price
+logged at pick time (log_wind_picks.py / fetch_kalshi_hr_odds.py). A pick
+with no Kalshi market that night is NOT a $0 result -- there was no bet to
+place, so it's excluded from the running total entirely rather than
+diluting it.
 """
 from datetime import date, timedelta
 
@@ -18,7 +24,11 @@ import pandas as pd
 from fetch_2026_batting_logs import fetch_statcast
 
 WIND_HISTORY_PATH = "data/wind_pick_history.csv"
-OUT_COLS = ["pick_date", "rank", "best_hr_batter", "team", "opponent", "park_name", "result", "hit_hr"]
+BET_SIZE = 10.0
+OUT_COLS = [
+    "pick_date", "rank", "best_hr_batter", "team", "opponent", "park_name", "result", "hit_hr",
+    "kalshi_price", "bet_placed", "payout", "profit",
+]
 
 
 def per_game_hr(pitches: pd.DataFrame) -> pd.DataFrame:
@@ -64,6 +74,23 @@ def main():
     if len(resolved):
         overall_rate = resolved["hit_hr"].mean()
         print(f"All wind picks combined HR rate: {resolved['hit_hr'].sum():.0f} / {len(resolved)} ({overall_rate:.1%})")
+
+    # can_bet requires BOTH a logged Kalshi market at pick time AND an
+    # actual resolved game (can't settle a bet on a scratched player).
+    if "market_found" not in scored.columns:
+        scored["market_found"] = False
+        scored["kalshi_price"] = pd.NA
+    can_bet = scored["market_found"].fillna(False) & (scored["result"] != "Did not play")
+    scored["bet_placed"] = can_bet
+    scored["payout"] = ((BET_SIZE / scored["kalshi_price"]) * scored["hit_hr"]).where(can_bet)
+    scored["profit"] = (scored["payout"] - BET_SIZE).where(can_bet)
+
+    bets = scored[scored["bet_placed"]]
+    if len(bets):
+        total_profit = bets["profit"].sum()
+        print(f"\nSimulated ${BET_SIZE:.0f} straight bets: {len(bets)} placed "
+              f"({len(resolved) - len(bets)} resolved picks had no Kalshi market -- excluded), "
+              f"total profit: ${total_profit:+.2f}")
 
     scored[OUT_COLS].sort_values(["pick_date", "rank"]).to_csv("data/wind_pick_track_record.csv", index=False)
     print("\nWrote data/wind_pick_track_record.csv")
