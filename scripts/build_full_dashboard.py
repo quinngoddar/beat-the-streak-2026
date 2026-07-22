@@ -721,6 +721,79 @@ if len(_winding_df) > 0:
         _winding_df["kalshi_price"] = None
         _winding_df["market_found"] = False
 
+# ---- Live-ticking Kalshi odds table ----
+# A genuinely live Deephaven table, not a per-refresh snapshot: a
+# background thread inside the Deephaven server itself polls Kalshi every
+# 30s and writes new rows via DynamicTableWriter; last_by() turns that
+# growing log into an always-current 3-row table that updates in place
+# (Deephaven's own cell-flash-on-update, no dashboard rebuild needed).
+#
+# The target player list is a mutable global re-assigned on every rebuild
+# of this script, so the SAME long-lived thread (started once, ever, in
+# this kernel) always tracks tonight's picks without needing to be
+# stopped/restarted -- Deephaven scripts share globals across reruns in
+# the same session, which is what makes this safe to leave running.
+globals()["_kalshi_target_picks"] = (
+    list(zip(_winding_df["batter_id"].tolist(), _winding_df["best_hr_batter"].tolist()))
+    if len(_winding_df) else []
+)
+
+if "_kalshi_live_raw" not in globals():
+    import threading
+    import time
+    import json
+    import datetime
+    import urllib.request
+    from deephaven import DynamicTableWriter
+    import deephaven.dtypes as dht
+
+    _kalshi_col_defs = {
+        "BatterId": dht.int64, "PlayerName": dht.string, "KalshiPrice": dht.double,
+        "AmericanOdds": dht.string, "Payout10": dht.double, "LastUpdated": dht.string,
+    }
+    _kalshi_live_writer = DynamicTableWriter(_kalshi_col_defs)
+    _kalshi_live_raw = _kalshi_live_writer.table
+
+    def _kalshi_poll_loop():
+        while True:
+            try:
+                targets = globals().get("_kalshi_target_picks", [])
+                if targets:
+                    req = urllib.request.Request(
+                        "https://api.elections.kalshi.com/trade-api/v2/markets"
+                        "?series_ticker=KXMLBHR&status=open&limit=1000",
+                        headers={"User-Agent": "beat-the-streak-2026-dashboard"},
+                    )
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        _data = json.loads(resp.read().decode())
+                    _markets = _data.get("markets", [])
+                    _now_str = datetime.datetime.now().strftime("%H:%M:%S")
+                    for _batter_id, _player_name in targets:
+                        _target_title = f"{_player_name}: 1+ home runs?"
+                        _match = next((m for m in _markets if m["title"] == _target_title), None)
+                        if _match:
+                            _price = float(_match["yes_ask_dollars"])
+                            if _price > 0:
+                                _payout = 10.0 / _price
+                                _american = (
+                                    f"+{round(100 * (1 - _price) / _price)}" if _price < 0.5
+                                    else f"-{round(100 * _price / (1 - _price))}"
+                                )
+                                _kalshi_live_writer.write_row(
+                                    _batter_id, _player_name, _price, _american, _payout, _now_str,
+                                )
+            except Exception as _poll_err:
+                print(f"Kalshi live poll error: {_poll_err}")
+            time.sleep(30)
+
+    threading.Thread(target=_kalshi_poll_loop, daemon=True).start()
+    globals()["_kalshi_live_raw"] = _kalshi_live_raw
+
+kalshi_live_odds = globals()["_kalshi_live_raw"].last_by(["BatterId"])
+if len(_winding_df) > 0:
+    _tonight_ids_str = ", ".join(str(int(x)) for x in _winding_df["batter_id"].tolist())
+    kalshi_live_odds = kalshi_live_odds.where(f"BatterId in {_tonight_ids_str}")
+
 try:
     _wind_track_df = to_pandas(wind_pick_track_record.select())
 except Exception:
@@ -839,6 +912,16 @@ elif len(_winding_df) == 0:
 else:
     _WIND_ACCENTS = [DH_PINK, DH_CYAN, DH_BLUE]
 
+    def _american_odds(implied_prob):
+        # Kalshi prices are cents-on-the-dollar (== implied probability for
+        # a fairly priced contract) -- convert to the familiar sportsbook
+        # +/-XXX format instead of a raw percentage.
+        if implied_prob <= 0 or implied_prob >= 1:
+            return None
+        if implied_prob < 0.5:
+            return f"+{round(100 * (1 - implied_prob) / implied_prob)}"
+        return f"-{round(100 * implied_prob / (1 - implied_prob))}"
+
     def _wind_card(row):
         rank = int(row["rank"])
         accent = _WIND_ACCENTS[(rank - 1) % len(_WIND_ACCENTS)]
@@ -854,8 +937,9 @@ else:
         if row.get("market_found"):
             price = row["kalshi_price"]
             payout = 10.0 / price
+            american = _american_odds(price)
             odds_line = ui.text(
-                f"Kalshi: {price:.0%} implied -- $10 bet pays ${payout:.2f}",
+                f"Kalshi: {american} -- $10 bet pays ${payout:.2f}",
                 UNSAFE_style={"fontWeight": "bold", "color": accent},
             )
         else:
@@ -900,6 +984,18 @@ else:
         direction="row", gap="size-200", wrap=True,
     )
 
+    kalshi_live_box = ui.flex(
+        ui.heading("LIVE Kalshi Odds"),
+        ui.text(
+            "Ticking straight from Deephaven's engine -- a background thread in the "
+            "Deephaven server polls Kalshi every 30 seconds and writes new rows into "
+            "a live table; last_by() keeps it collapsed to each player's latest price. "
+            "No dashboard refresh needed -- watch the cells update in place."
+        ),
+        ui.table(kalshi_live_odds, show_search=False, density="compact"),
+        direction="column", gap="size-100",
+    )
+
     winding_up_hr_chart = dx.bar(
         winding_up.select(), x="best_hr_batter", y="hr",
         title="Season home runs -- tonight's wind-boosted power threats",
@@ -910,6 +1006,7 @@ else:
     winding_up_content = ui.flex(
         ui.heading("TONIGHTS TOP 3 BALLPARKS WITH WIND BLOWING OUT"),
         wind_cards,
+        kalshi_live_box,
         ui.flex(winding_up_hr_chart, flex_grow=0, height="440px"),
         ui.heading("Wind Pick Track Record"),
         wind_track_record_content,
