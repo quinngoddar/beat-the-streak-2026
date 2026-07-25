@@ -31,7 +31,15 @@ def main():
 
     probables = pd.read_csv("data/todays_probable_pitchers.csv")
     probables = probables[probables["status"].isin(NOT_STARTED)]
-    team_opponent = probables.drop_duplicates(subset="team").set_index("team")["opponent"]
+    # covers.com lists tonight's weather for every park regardless of whether
+    # it's actually hosting a game, so each team's home park shows up in the
+    # wind data whether they're home or on the road tonight. Restrict to
+    # is_home rows so only the park actually hosting each game can match --
+    # otherwise both teams' home parks resolve to the same real-life game
+    # (e.g. Brewers @ Rockies producing both an American Family Field row
+    # and a spurious Coors Field row for a game that isn't in Denver tonight).
+    home_probables = probables[probables["is_home"]]
+    team_opponent = home_probables.drop_duplicates(subset="team").set_index("team")["opponent"]
 
     lineup_pool = _build_lineup_pool()
     hr_rates = pd.read_csv("data/hr_rate_stats_2026.csv").rename(columns={"batter": "batter_id"})
